@@ -6,8 +6,9 @@ extends RefCounted
 
 static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 		ability, combat_manager: Node2D,
-		fallback_source: Node2D = null) -> void:
+		fallback_source: Node2D = null, is_reaction: bool = false) -> void:
 	## Dispatch a single effect to a single target.
+	## is_reaction: a debuff's trigger set this off (TriggerComponent). Its hits carry the mark.
 	var source_alive: bool = is_instance_valid(source) and source.is_alive
 	var target_alive: bool = is_instance_valid(target) and target.is_alive
 
@@ -17,6 +18,7 @@ static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 		if not source_alive or not target_alive:
 			return
 		var hit := DamageCalculator.calculate_damage(source, target, ability, effect, cm_rng)
+		hit.is_reaction = is_reaction
 		if hit.is_dodged:
 			return
 		target.take_damage(hit)
@@ -107,7 +109,8 @@ static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 		if consumed > 0 and not effect.per_stack_effects.is_empty():
 			for _i in consumed:
 				for sub_effect in effect.per_stack_effects:
-					execute_effect(sub_effect, source, target, ability, combat_manager, source)
+					execute_effect(sub_effect, source, target, ability, combat_manager, source,
+							is_reaction)
 
 	elif effect is ResurrectEffect:
 		if not combat_manager or not combat_manager.has_method("revive_entity"):
@@ -132,19 +135,26 @@ static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 		dmg_effect.scaling_attribute = effect.scaling_attribute
 		dmg_effect.scaling_coefficient = effect.scaling_coefficient
 		dmg_effect.base_damage = effect.base_damage
+		## Debuff blasts of one kind that overlap count once (TriggerComponent.BLAST_WINDOW). The kind
+		## is what they deal, not the resource: a kit that copies a status copies its blast as well.
+		var blast_kind: String = "%s %s" % [effect.damage_type, effect.base_damage]
 		var total_aoe_damage: float = 0.0
 		for aoe_target in aoe_targets:
 			if not aoe_target.is_alive:
 				continue
+			if is_reaction and not aoe_target.trigger_component.take_blast(blast_kind):
+				continue
 			var hit: HitData = DamageCalculator.calculate_damage(
 					source, aoe_target, ability, dmg_effect, cm_rng)
+			hit.is_reaction = is_reaction
 			if hit.is_dodged:
 				continue
 			aoe_target.take_damage(hit)
 			total_aoe_damage += hit.amount
 			## Per-hit effects (e.g. Galvanized Bleed spread, Conductor chain slow)
 			for sub_effect in effect.on_hit_effects:
-				execute_effect(sub_effect, source, aoe_target, ability, combat_manager, source)
+				execute_effect(sub_effect, source, aoe_target, ability, combat_manager, source,
+						is_reaction)
 		## Leech: AoE damage also heals source (Lifesteal + Shock, Lifesteal + Explosive, etc.)
 		if total_aoe_damage > 0.0 and source_alive and not source.health.is_dead:
 			var leech: float = source.modifier_component.sum_modifiers("leech", "bonus")

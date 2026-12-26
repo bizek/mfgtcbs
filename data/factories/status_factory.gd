@@ -135,10 +135,15 @@ static func build_all() -> void:
 	quiver_fire = _build_quiver_stance("quiver_fire", "fire", Color(1.0, 0.75, 0.5, 0.85))
 	quiver_frost = _build_quiver_stance("quiver_frost", "ice", Color(0.75, 0.95, 1.0, 0.85))
 
-	## Wire new elemental combos onto existing statuses (must run after all statuses built)
+	## Wire new elemental combos onto existing statuses (must run after all statuses built).
+	## Hellfire and Superconductor need Shocked, and only the Stormcore trinket applies that. Both are
+	## on since 2026-12-23 (Ben's call), now that a debuff's blast hits the pack instead of the player
+	## and can't light the next one (TriggerComponent). Damage per second against 19 enemies with
+	## Stormcore on: the Demon goes from 968 to 1641, the Scavenger with Split Quiver from 1071 to
+	## 2509. On a lone target they cost 3 to 4%, because Hellfire uses up the burn.
+	_wire_searing_wound_combo()
 	_wire_hellfire_combo()
 	_wire_superconductor_combo()
-	_wire_searing_wound_combo()
 
 	elite_hasting = _build_elite_hasting()
 	elite_exploding = _build_elite_exploding()
@@ -399,7 +404,11 @@ static func _build_stunned() -> StatusEffectDefinition:
 
 
 static func _build_shocked() -> StatusEffectDefinition:
-	## COMBO: When a Shocked entity is hit → consume shocked + chain 10 Lightning AoE.
+	## The next hit on a Shocked entity uses the shock up and passes half its damage on to the
+	## nearest enemy. CombatUtils.process_incoming_damage does that, because it needs the size of
+	## the hit. This status also had its own on_hit_received blast (Conductor, 10 AoE) until
+	## 2026-12-23. The chain always got there first, except when the shock was applied DURING the
+	## hit, which is how Stormcore works: then the blast ate the shock and struck the wearer.
 	var def := StatusEffectDefinition.new()
 	def.status_id = "shocked"
 	def.tags = ["Lightning"]
@@ -407,27 +416,8 @@ static func _build_shocked() -> StatusEffectDefinition:
 	def.max_stacks = 1
 	def.base_duration = 5.0
 
-	## Conductor combo: hit received while Shocked → consume + Lightning AoE chain
-	var chain_dmg := AreaDamageEffect.new()
-	chain_dmg.damage_type = "Lightning"
-	chain_dmg.base_damage = 10.0
-	chain_dmg.aoe_radius = 80.0
-
-	var chain_consume := ConsumeStacksEffect.new()
-	chain_consume.status_id = "shocked"
-	chain_consume.stacks_to_consume = -1
-
-	var target_is_self := TriggerConditionTargetIsSelf.new()
-
-	var conductor_listener := TriggerListenerDefinition.new()
-	conductor_listener.event = "on_hit_received"
-	conductor_listener.target_self = true  ## AoE centered on shocked entity
-	conductor_listener.conditions = [target_is_self]
-	conductor_listener.effects = [chain_dmg, chain_consume]
-	def.trigger_listeners = [conductor_listener]
-
-	## Shocked is a live trap — hitting the target chains Lightning to everything nearby. It has
-	## to be visible for that to be a decision rather than a surprise.
+	## Shocked is a live trap — hitting the target also hurts the enemy nearest to it. It has to
+	## be visible for that to be a decision rather than a surprise.
 	_attach_aura(def, "electric")
 
 	return def

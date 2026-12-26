@@ -257,7 +257,7 @@ static func _apply_op_to_phase(op: String, phase: ChoreographyPhase, params: Dic
 		"add_status":
 			var apply := _status_effect(params)
 			if apply != null:
-				phase.effects.append(apply)
+				phase.effects.insert(_status_slot(phase, params.get("before", "")), apply)
 		"add_projectile_status":
 			## Injects a status into projectile on_hit_effects rather than the phase AoE pool.
 			## Use for ranged phases (SpawnProjectilesEffect) so bleed/burn lands on each enemy hit.
@@ -468,6 +468,16 @@ static func _pull_effect(params: Dictionary) -> DisplacementEffect:
 	d.arc_height  = params.get("arc_height", 6.0)
 	d.distance    = params.get("distance", 60.0)
 	return d
+
+
+## Where add_status puts its status: ahead of the move's own `before` status, or at the end. Burning
+## an enemy sets off the combo of whichever status it got first, so the order picks the combo.
+static func _status_slot(phase: ChoreographyPhase, before: String) -> int:
+	for i: int in phase.effects.size():
+		var own: ApplyStatusEffectData = phase.effects[i] as ApplyStatusEffectData
+		if own != null and own.status != null and own.status.status_id == before:
+			return i
+	return phase.effects.size()
 
 
 ## Append a status the phase applies on hit. params.status is a StatusFactory id; apply_to_self

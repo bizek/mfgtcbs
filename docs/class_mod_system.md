@@ -115,6 +115,7 @@ modifiers carry the `classmod_` source prefix and are stripped on every rebuild 
   Uppercut fling / Shield-Bash shove). Params: `distance`, `duration`, `arc_height`.
 - **`add_status`** — append an `ApplyStatusEffectData` from a `StatusFactory` id (`params.status`,
   `stacks`, `apply_to_self`). Dispatched to nearby enemies by the existing combo effect router.
+  `before` puts it ahead of a status the move applies itself, which decides whose combo goes off first.
 - **`modifier`** — kit-agnostic player `ModifierDefinition` while equipped (`stat`, `op`, `value`).
 - **`add_projectile_status`** — inject an `ApplyStatusEffectData` into the matched phase's
   `SpawnProjectilesEffect.projectile.on_hit_effects`, so the status lands per enemy hit rather than

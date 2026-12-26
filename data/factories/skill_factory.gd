@@ -327,22 +327,13 @@ static func build_wizard_storm_call(weapon_data: Dictionary) -> AbilityDefinitio
 	return _ability("wizard_storm_call", "Storm Call", phase, 16.0)
 
 
-## Chill: enemies hit by Frost Burst crawl at −30% move speed for 3s.
+## Chill: enemies hit by Frost Burst crawl at −30% move speed for 3s. It is the shared status, because
+## that one carries the triggers for Frostfire and Superconductor. Until 2026-12-23 this was a copy
+## without them, so burning a chilled pack did nothing.
 static func _chilled_debuff() -> ApplyStatusEffectData:
-	var status := StatusEffectDefinition.new()
-	status.status_id = "chilled"
-	status.is_positive = false
-	status.max_stacks = 1
-	status.base_duration = 3.0
-	status.duration_refresh_mode = "overwrite"
-	var slow := ModifierDefinition.new()
-	slow.target_tag = "move_speed"
-	slow.operation = "bonus"
-	slow.value = -0.30
-	slow.source_name = "chilled"
-	status.modifiers = [slow]
+	StatusFactory.build_all()
 	var apply := ApplyStatusEffectData.new()
-	apply.status = status
+	apply.status = StatusFactory.chilled
 	apply.stacks = 1
 	apply.apply_to_self = false
 	return apply

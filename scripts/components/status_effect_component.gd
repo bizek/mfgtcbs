@@ -72,6 +72,7 @@ func apply_status(status_def: StatusEffectDefinition, source: Node2D,
 			else:
 				active.time_remaining = duration
 		active.source = source
+		_update_trigger_dealer(active.definition, source)
 		_sync_modifiers(active)
 		EventBus.on_status_applied.emit(source, get_parent(),
 				status_def.status_id, active.stacks)
@@ -444,8 +445,25 @@ func _register_trigger_listeners(status_def: StatusEffectDefinition, source: Nod
 	var trigger_comp = entity.get("trigger_component")
 	if not trigger_comp:
 		return
+	var dealer: Node2D = _trigger_dealer(status_def, source)
 	for listener in status_def.trigger_listeners:
-		trigger_comp.register_listener(status_def.status_id, listener, source)
+		trigger_comp.register_listener(status_def.status_id, listener, dealer)
+
+
+## Who deals the effects of a status's triggers. A buff's belong to its wearer, whoever gave it: an
+## enemy that blasts when it is hit hurts the player. A debuff's belong to whoever applied it: when
+## the player burns an enemy they chilled, the blast hurts the enemies around it.
+func _trigger_dealer(status_def: StatusEffectDefinition, source: Node2D) -> Node2D:
+	var entity: Node2D = get_parent()
+	return entity if status_def.is_positive else source
+
+
+func _update_trigger_dealer(status_def: StatusEffectDefinition, source: Node2D) -> void:
+	if status_def.trigger_listeners.is_empty():
+		return
+	var trigger_comp = get_parent().get("trigger_component")
+	if trigger_comp:
+		trigger_comp.set_source_entity(status_def.status_id, _trigger_dealer(status_def, source))
 
 
 func _unregister_trigger_listeners(status_def: StatusEffectDefinition) -> void:

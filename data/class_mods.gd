@@ -777,7 +777,8 @@ const ALL: Dictionary = {
 		"color": Color(0.45, 0.85, 1.0),
 		"target": { "graph": "skill_q", "anim": "ice_cast" },
 		"op": "add_status",
-		"params": { "status": "frozen", "stacks": 1 },
+		## Ahead of Frost Burst's own chill, so a burn sets off Shatter (20) first, not Frostfire (12).
+		"params": { "status": "frozen", "stacks": 1, "before": "chilled" },
 	},
 	"wizard_tempest_call": {
 		"id": "wizard_tempest_call",

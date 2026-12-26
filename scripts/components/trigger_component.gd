@@ -6,7 +6,7 @@ extends Node
 class ActiveListener:
 	var definition: TriggerListenerDefinition
 	var source_id: String
-	var source_entity: Node2D
+	var source_entity: Node2D  ## deals the effects (StatusEffectComponent._trigger_dealer)
 	var last_fired_time: float = -9999.0  ## monotonic seconds; -9999 = never fired
 
 var _listeners: Dictionary = {}  ## event_name -> Array[ActiveListener]
@@ -21,6 +21,13 @@ var _event_refcounts: Dictionary = {}
 ## fire it every time; other procs can still react to its hits (Static Discharge's bolts can still
 ## apply Serrated Strikes' bleed).
 var _dispatching: Dictionary = {}  ## ActiveListener -> true
+## Seconds of game time before the same debuff blast can hurt this body again. A spell that burns a
+## chilled pack sets off one blast per enemy at the same moment, and without this every enemy took
+## all of those in reach: x6 damage for the Demon against 19 tightly packed enemies, x8 against 37,
+## with 46 ms frames (measured 2026-12-23). Keep it well below the time between two shots of the
+## fastest kit, or more attack speed would make blasts fizzle.
+const BLAST_WINDOW: float = 0.1
+var _blasts_taken: Dictionary = {}  ## blast kind -> game time it last hurt this body
 var combat_manager: Node2D = null
 
 
@@ -39,6 +46,15 @@ func register_listener(source_id: String, listener: TriggerListenerDefinition,
 	if count == 0:
 		_connect_event(event)
 	_event_refcounts[event] = count + 1
+
+
+## The status was applied again, maybe by someone else: they deal its effects from now on. Updates
+## the running listeners, because registering new ones would reset their cooldowns.
+func set_source_entity(source_id: String, source_entity: Node2D) -> void:
+	for event in _listeners:
+		for active: ActiveListener in _listeners[event]:
+			if active.source_id == source_id:
+				active.source_entity = source_entity
 
 
 func unregister_listeners_for_source(source_id: String) -> void:
@@ -66,10 +82,27 @@ func cleanup() -> void:
 	_event_refcounts.clear()
 
 
+## EffectDispatcher asks before a debuff's blast hurts this body. True, and remembered, unless one
+## of the same kind already did within BLAST_WINDOW.
+func take_blast(kind: String) -> bool:
+	var now: float = combat_manager.run_time if combat_manager else 0.0
+	if now - float(_blasts_taken.get(kind, -9999.0)) < BLAST_WINDOW:
+		return false
+	_blasts_taken[kind] = now
+	return true
+
+
 # --- EventBus signal handlers ---
 
+## A debuff's blast counts as the player's hit, but it sets off none of their on-hit or on-crit
+## effects. One that burns or shocks on hit would light the next blast on everything this one
+## touched, and so on: x28 damage for the Demon with Stormcore and Hellfire against 19 enemies.
+static func _is_reaction(hit_data) -> bool:
+	return hit_data is HitData and hit_data.is_reaction
+
 func _on_hit_dealt(source: Node2D, target: Node2D, hit_data) -> void:
-	_evaluate_and_dispatch("on_hit_dealt", source, target, hit_data)
+	if not _is_reaction(hit_data):
+		_evaluate_and_dispatch("on_hit_dealt", source, target, hit_data)
 
 func _on_hit_received(source: Node2D, target: Node2D, hit_data) -> void:
 	_evaluate_and_dispatch("on_hit_received", source, target, hit_data)
@@ -78,7 +111,8 @@ func _on_kill(killer: Node2D, victim: Node2D) -> void:
 	_evaluate_and_dispatch("on_kill", killer, victim, null)
 
 func _on_crit(source: Node2D, target: Node2D, hit_data) -> void:
-	_evaluate_and_dispatch("on_crit", source, target, hit_data)
+	if not _is_reaction(hit_data):
+		_evaluate_and_dispatch("on_crit", source, target, hit_data)
 
 func _on_block(source: Node2D, target: Node2D, hit_data, _mitigated: float) -> void:
 	_evaluate_and_dispatch("on_block", source, target, hit_data)
@@ -163,6 +197,10 @@ func _evaluate_and_dispatch(event: String, source: Node2D, target: Node2D,
 	if not entity.is_alive:
 		return
 
+	## A listener that uses up its status leaves this list, and the walk then skips the next one:
+	## burning an enemy that is both chilled and frozen sets off one blast, not two. Don't just fix
+	## that. The Scavenger's strongest build depends on it, because the chill it spares feeds
+	## Superconductor on the next hit (2,509 damage per second in a pack, 1,915 without, 2026-12-23).
 	for active_listener in _listeners[event]:
 		if _dispatching.has(active_listener):
 			continue
@@ -182,7 +220,14 @@ func _evaluate_and_dispatch(event: String, source: Node2D, target: Node2D,
 			if now - active_listener.last_fired_time < def.internal_cooldown:
 				continue
 			active_listener.last_fired_time = now
-		var effect_source: Node2D = entity
+		## The registered source deals the effects: the wearer for a buff, whoever applied it for a
+		## debuff. Until 2026-12-23 it was always the wearer, so the blast of a chilled enemy hurt
+		## the player and spared the pack. If they are gone nobody deals damage, but the listener
+		## still uses up its status.
+		var effect_source: Node2D = null
+		if is_instance_valid(active_listener.source_entity):
+			effect_source = active_listener.source_entity
+		var is_reaction: bool = effect_source != entity
 		var effect_target: Node2D
 		if def.target_self:
 			effect_target = entity
@@ -193,7 +238,7 @@ func _evaluate_and_dispatch(event: String, source: Node2D, target: Node2D,
 		_dispatching[active_listener] = true
 		for effect in def.effects:
 			EffectDispatcher.execute_effect(effect, effect_source, effect_target,
-					null, combat_manager, entity)
+					null, combat_manager, entity, is_reaction)
 		_dispatching.erase(active_listener)
 
 

@@ -422,6 +422,12 @@ listener.effects = [heal_effect]    # what happens
 - `TriggerConditionTargetHitByTag` — target was recently hit by ability with tag
 - `TriggerConditionNotCrit` — hit was NOT a crit
 
+**Who deals the effects**: the wearer for a buff (`is_positive = true`), whoever applied it for a debuff. So an enemy's own blast hurts the player, and the blast of an enemy the player chilled (Frostfire, Shatter) hurts the enemies around it. An applier that is gone deals no damage.
+
+**Limits on a debuff's blast**: its hits carry `HitData.is_reaction`, so no on-hit or on-crit trigger answers them, and a blast of the same kind (damage type and strength) hurts a body at most once per `TriggerComponent.BLAST_WINDOW` (0.1 s). Without the first, one blast lights the next; without the second, every enemy in a burned pack takes every blast in reach. `internal_cooldown` can do neither when the trigger uses up its own status: the next application registers a fresh listener with a fresh cooldown.
+
+**Status combos** are such triggers, wired in `StatusFactory`: Frostfire (burning put on a chilled enemy), Shatter (burning put on a frozen one), Hellfire (burning and shocked, in either order) and Superconductor (shocked put on a chilled one). Each hits the enemies around the target, not the target itself, and uses up the chilled or frozen status; Hellfire uses up both of its own. An enemy that is both chilled and frozen sets off only the one it got first. Only the Stormcore trinket applies shocked.
+
 **Coverage**: Heavy. Used by `status_factory.gd`, `mod_combo_factory.gd`, `passive_tree_factory.gd`, `gear_unique_factory.gd`, and `warped_enemy_data.gd`. Statuses register/unregister listeners automatically on apply/expire, so a trigger attached to a `StatusEffectDefinition` needs no wiring.
 
 ### Enemy Skills (Cooldown Abilities)
