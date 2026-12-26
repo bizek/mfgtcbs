@@ -16,6 +16,7 @@ static func create() -> EnemyDefinition:
 	def.base_armor = 10.0
 	def.xp_value = 50.0
 	def.health_drop_chance = 0.25
+	def.loot_role = "guardian"
 	def.behavior_type = "chase"
 	def.knockback_multiplier = 0.25
 	def.base_modulate = Color(0.72, 0.14, 0.11, 1.0)

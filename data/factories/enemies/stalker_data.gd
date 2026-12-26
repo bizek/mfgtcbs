@@ -15,6 +15,7 @@ static func create() -> EnemyDefinition:
 	def.base_armor = 0.0
 	def.xp_value = 4.0
 	def.health_drop_chance = 0.06
+	def.loot_role = "stalker"
 	def.behavior_type = "chase"
 	def.aggro_range = 60.0  # Reveal distance
 

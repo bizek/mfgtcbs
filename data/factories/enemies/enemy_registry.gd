@@ -95,6 +95,11 @@ static func build_all() -> void:
 	_definitions["th_warg"]        = ThresholdEnemyData.create_th_warg()
 	_definitions["th_troll"]       = ThresholdEnemyData.create_th_troll()
 
+	## In play nobody can tell that an enemy without a loot role pays like fodder: three biomes did.
+	for def: EnemyDefinition in _definitions.values():
+		if not LootTables.ENEMY_DROP_RATES.has(def.loot_role):
+			push_error("[EnemyRegistry] '%s' has no loot_role from LootTables.ENEMY_DROP_RATES" % def.enemy_id)
+
 	## Capture the shipped numbers, then stamp on whatever the Unit Editor has tuned.
 	## Runs here so a tuned value is live from the first enemy the game spawns, with no
 	## caller having to remember to ask for it.

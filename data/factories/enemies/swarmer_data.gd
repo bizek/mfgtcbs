@@ -14,5 +14,6 @@ static func create() -> EnemyDefinition:
 	def.base_armor = 0.0
 	def.xp_value = 0.5
 	def.health_drop_chance = 0.05
+	def.loot_role = "swarmer"
 	def.behavior_type = "chase"
 	return def

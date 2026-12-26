@@ -43,6 +43,7 @@ static func create_nm_fodder() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.9
 	def.health_drop_chance   = 0.04
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.3
 	def.sprite_scale         = Vector2(0.9, 0.9)
@@ -61,6 +62,7 @@ static func create_nm_swarmer() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.8
 	def.health_drop_chance   = 0.03
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.5
 	return def
@@ -78,6 +80,7 @@ static func create_nm_skirmisher() -> EnemyDefinition:
 	def.base_armor     = 3.0
 	def.xp_value       = 1.7
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -95,6 +98,7 @@ static func create_nm_stalker() -> EnemyDefinition:
 	def.base_armor     = 3.0
 	def.xp_value       = 2.0
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -112,6 +116,7 @@ static func create_nm_raider() -> EnemyDefinition:
 	def.base_armor     = 5.0
 	def.xp_value       = 2.8
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.8
 	return def
@@ -129,6 +134,7 @@ static func create_nm_ambusher() -> EnemyDefinition:
 	def.base_armor     = 4.0
 	def.xp_value       = 2.4
 	def.health_drop_chance   = 0.12   ## it is, after all, a treasure chest
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.7
 	return def
@@ -149,6 +155,7 @@ static func create_nm_lurker() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 1.9
 	def.health_drop_chance   = 0.12   ## still a treasure chest
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.15
 	def.sprite_scale         = Vector2(0.9, 0.9)
@@ -167,6 +174,7 @@ static func create_nm_aerial() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 2.2
 	def.health_drop_chance   = 0.05
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.2
 	def.base_modulate        = COL_STONE
@@ -185,6 +193,7 @@ static func create_nm_brute() -> EnemyDefinition:
 	def.base_armor     = 7.0
 	def.xp_value       = 4.0
 	def.health_drop_chance   = 0.10
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.55
 	return def
@@ -202,6 +211,7 @@ static func create_nm_heavy() -> EnemyDefinition:
 	def.base_armor     = 10.0
 	def.xp_value       = 5.5
 	def.health_drop_chance   = 0.14
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.3
 	return def
@@ -221,6 +231,7 @@ static func create_nm_archer() -> EnemyDefinition:
 	def.base_armor     = 1.0
 	def.xp_value       = 2.2
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 175.0
 	def.auto_attack = _thrown_attack(
@@ -243,6 +254,7 @@ static func create_nm_caster() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 2.8
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 185.0
 	def.auto_attack = _thrown_attack(
@@ -265,6 +277,7 @@ static func create_nm_royal() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 3.4
 	def.health_drop_chance   = 0.10
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 195.0
 	## Rat_Landing.png is the thrown rat's arrival, which is exactly an impact anim —
@@ -291,6 +304,7 @@ static func create_nm_spore() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 2.2
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 150.0
 	def.auto_attack = _spore_attack(

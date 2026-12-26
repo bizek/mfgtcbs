@@ -417,8 +417,23 @@ Target: tester reaches meta-content in 2–3 runs. See per-run income table belo
 | Guardian | **55%** | 40% | 30% | 1.8× |
 | Carrier | **55%** | 50% | 30% | 1.8× |
 | Herald | **55%** | 25% | 25% | 2.2× |
-| Anchor | **40%** | 8% | 15% | 2.7× |
-| Bosses | 100% | 90–100% | 100% | — |
+| Anchor (not built) | **40%** | 8% | 15% | 2.7× |
+| Bosses | 100% | 90% | 100% | — |
+
+Each enemy names its row itself (`EnemyDefinition.loot_role`, since 2026-12-25). Until then the table went by
+enemy id and knew none of the Catacombs', the Nightmare's or the Threshold's enemies: they all paid like fodder
+and never dropped a weapon or mod. A miniboss drops two items on top of its row, a final boss has its own payout
+(`main_arena._award_final_boss_rewards`).
+
+**What the horde pays in an 8-minute run** (simulated: 1.1 kills a second, everything picked up, no bosses; in
+brackets the values before that date):
+
+| Biome | Weapons and mods | Haul | CRITICAL after |
+|---|---|---|---|
+| Cave | 13 (10) | 2,190 (1,860) | 256 s (295) |
+| Catacombs | 15 (0) | 2,850 (1,440) | 225 s (309) |
+| Nightmare Realm | 13 (0) | 2,680 (1,440) | 238 s (309) |
+| Threshold | 11 (0) | 2,500 (1,440) | 240 s (309) |
 
 ### Per-Run Resource Income Estimate (~300 kills, locked extraction)
 

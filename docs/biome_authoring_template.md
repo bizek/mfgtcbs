@@ -170,6 +170,7 @@ static func create_cave_bat() -> EnemyDefinition:
     def.base_armor     = 0.0
     def.xp_value       = 0.4
     def.health_drop_chance   = 0.03
+    def.loot_role            = "swarmer"   ## its row in LootTables.ENEMY_DROP_RATES
     def.behavior_type        = "chase"     ## always chase; no ranged ability needed
     def.knockback_multiplier = 1.6         ## very light — gets batted around
     return def
@@ -185,6 +186,10 @@ static func create_cave_bat() -> EnemyDefinition:
 | cave_swarmer | 12 | 110 | 6 | 0 | 0.6 | standard pack |
 | cave_raider | 22 | 95 | 9 | 1 | 1.2 | mid-tier melee |
 | cave_brute | 90 | 38 | 20 | 8 | 5.0 | slow bruiser |
+
+Every unit needs a `loot_role`, or the game reports an error at the start: `fodder` for the plain melee line,
+`swarmer` for fast packs, `brute` for heavies, `caster` for anything that shoots, `stalker` for special melee
+units (fliers, ambushers, chargers, fanatics), `boss` for bosses.
 
 Use these as ballpark anchors when setting stats for a new biome. Scale HP up 15–25% per biome
 tier (Caves=1, Inferno=5) unless the enemy role specifically calls for fragility.

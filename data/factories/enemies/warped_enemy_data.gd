@@ -24,6 +24,7 @@ static func create_warped_fodder() -> EnemyDefinition:
 	def.base_armor = 0.0
 	def.xp_value = 2.0
 	def.health_drop_chance = 0.05
+	def.loot_role = "fodder"
 	def.behavior_type = "chase"
 	def.base_modulate = VOID_MODULATE
 	## Mechanic: contact briefly chills the player (-30% speed for 1.5s)
@@ -47,6 +48,7 @@ static func create_warped_swarmer() -> EnemyDefinition:
 	def.base_armor = 0.0
 	def.xp_value = 1.0
 	def.health_drop_chance = 0.05
+	def.loot_role = "swarmer"
 	def.behavior_type = "chase"
 	def.base_modulate = VOID_MODULATE
 	## Mechanic: spawns with a 20 HP void shield absorbing the first hit
@@ -70,6 +72,7 @@ static func create_warped_brute() -> EnemyDefinition:
 	def.base_armor = 5.0
 	def.xp_value = 8.0
 	def.health_drop_chance = 0.08
+	def.loot_role = "brute"
 	def.behavior_type = "chase"
 	def.base_modulate = VOID_MODULATE
 	def.sprite_scale = Vector2(1.8, 1.8)
@@ -95,6 +98,7 @@ static func create_warped_caster() -> EnemyDefinition:
 	def.base_armor = 0.0
 	def.xp_value = 5.0
 	def.health_drop_chance = 0.05
+	def.loot_role = "caster"
 	def.behavior_type = "ranged"
 	def.preferred_range = 175.0
 	def.base_modulate = VOID_MODULATE

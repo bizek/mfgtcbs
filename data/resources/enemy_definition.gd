@@ -24,6 +24,7 @@ extends Resource
 @export var contact_damage: float = 10.0
 @export var base_armor: float = 0.0
 @export var health_drop_chance: float = 0.05
+@export var loot_role: String = ""              ## Its row in LootTables.ENEMY_DROP_RATES
 @export var base_modulate: Color = Color.WHITE  ## Tint color for sprite
 @export var sprite_scale: Vector2 = Vector2(1.0, 1.0)
 @export var groups: Array[String] = []          ## Additional groups ("carriers", "guardians")

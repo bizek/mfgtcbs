@@ -43,6 +43,7 @@ var combat_manager: Node2D = null
 var spatial_grid: SpatialGrid = null
 var combat_role: String = "MELEE"
 var enemy_id: String = "fodder"
+var loot_role: String = "fodder"
 
 ## Elite system
 var is_elite: bool = false
@@ -155,6 +156,7 @@ func setup_from_enemy_def(def: EnemyDefinition) -> void:
 	health_drop_chance = def.health_drop_chance
 	combat_role = def.combat_role
 	enemy_id = def.enemy_id
+	loot_role = def.loot_role
 
 	# Re-setup health with correct max_hp
 	health.setup(max_hp)

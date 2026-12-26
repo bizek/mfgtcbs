@@ -5,7 +5,7 @@ extends Node
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# ENEMY DROP RATES — per enemy_id, chance of each loot category per kill
+# ENEMY DROP RATES — per role (EnemyDefinition.loot_role), chance of each loot category per kill
 # ═══════════════════════════════════════════════════════════════════════════════
 
 ## Playtest tuning 2026-07-19: resource rates bumped ~4× for common enemies, ~2× for
@@ -20,15 +20,9 @@ const ENEMY_DROP_RATES: Dictionary = {
 	"carrier":  { "resource": 0.55,  "weapon_mod": 0.50,  },
 	"herald":   { "resource": 0.55,  "weapon_mod": 0.25,  },
 	"guardian": { "resource": 0.55,  "weapon_mod": 0.40,  },
-	"anchor":   { "resource": 0.40,  "weapon_mod": 0.08,  },
-	"warped_colossus":    { "resource": 1.0,  "weapon_mod": 0.90, },
-	"heart_of_the_deep":  { "resource": 1.0,  "weapon_mod": 1.00, },
-	"ancient_troll":      { "resource": 1.0,  "weapon_mod": 0.90, },
-	"goblin_king":        { "resource": 1.0,  "weapon_mod": 1.00, },
+	## Minibosses. A final boss never gets here: main_arena._award_final_boss_rewards pays for it.
+	"boss":     { "resource": 1.0,   "weapon_mod": 0.90,  },
 }
-
-## Fallback for unknown enemy types
-const DEFAULT_DROP_RATES: Dictionary = { "resource": 0.15, "weapon_mod": 0.0 }
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -143,15 +137,9 @@ static func roll_gear_rarity(phase: int) -> String:
 # HELPER FUNCTIONS
 # ═══════════════════════════════════════════════════════════════════════════════
 
-static func get_drop_table(enemy_id: String) -> Dictionary:
-	## Returns drop rates for an enemy type. Warped variants inherit base type.
-	if ENEMY_DROP_RATES.has(enemy_id):
-		return ENEMY_DROP_RATES[enemy_id]
-	# Strip warped_ prefix
-	var base_id: String = enemy_id.replace("warped_", "")
-	if ENEMY_DROP_RATES.has(base_id):
-		return ENEMY_DROP_RATES[base_id]
-	return DEFAULT_DROP_RATES
+static func get_drop_table(role: String) -> Dictionary:
+	## An enemy with no such role drops like fodder, and EnemyRegistry has said so at the start.
+	return ENEMY_DROP_RATES.get(role, ENEMY_DROP_RATES["fodder"])
 
 
 static func roll_rarity(phase: int) -> String:

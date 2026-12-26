@@ -34,6 +34,7 @@ def.sprite_scale = Vector2(3.2, 3.2)  # large silhouette
 def.base_stats = {"max_hp": 1600.0}
 def.xp_value = 200.0
 def.health_drop_chance = 1.0        # always drops health on kill
+def.loot_role = "boss"              # a miniboss pays by this row, on top of its two bonus items
 ```
 
 Register in `EnemyRegistry.build_all()` and wire a spawn call in `EnemySpawnManager` using `_spawn_boss_bypass_cap()` (bypasses the enemy cap, and puts a boss that would land in or against a wall on the nearest open floor).

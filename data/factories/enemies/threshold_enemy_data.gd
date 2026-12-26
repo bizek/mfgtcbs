@@ -72,6 +72,7 @@ static func create_th_fodder() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 1.1
 	def.health_drop_chance   = 0.04
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.3
 	def.sprite_scale         = Vector2(0.9, 0.9)
@@ -90,6 +91,7 @@ static func create_th_swarmer() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 1.0
 	def.health_drop_chance   = 0.03
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.5
 	return def
@@ -107,6 +109,7 @@ static func create_th_zealot() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 1.8
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -126,6 +129,7 @@ static func create_th_skirmisher() -> EnemyDefinition:
 	def.base_armor     = 4.0
 	def.xp_value       = 2.2
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -143,6 +147,7 @@ static func create_th_sentinel() -> EnemyDefinition:
 	def.base_armor     = 7.0
 	def.xp_value       = 3.1
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.8
 	return def
@@ -160,6 +165,7 @@ static func create_th_archer() -> EnemyDefinition:
 	def.base_armor     = 1.0
 	def.xp_value       = 2.4
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 180.0
 	## The one unit across both packs with a real Shot_Projectile sheet (96x96, the pack's
@@ -184,6 +190,7 @@ static func create_th_caster() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 3.0
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 190.0
 	## Procedural bolt: the Channeler ships no projectile sheet, because the pack's answer
@@ -209,6 +216,7 @@ static func create_th_flagellant() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 3.3
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.1
 	return def
@@ -228,6 +236,7 @@ static func create_th_possessed() -> EnemyDefinition:
 	def.base_armor     = 4.0
 	def.xp_value       = 2.7
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.95
 	def.base_modulate        = COL_VOID
@@ -248,6 +257,7 @@ static func create_th_hound() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 3.2
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	def.base_modulate        = COL_VOID
@@ -266,6 +276,7 @@ static func create_th_abomination() -> EnemyDefinition:
 	def.base_armor     = 9.0
 	def.xp_value       = 4.6
 	def.health_drop_chance   = 0.10
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.55
 	return def
@@ -285,6 +296,7 @@ static func create_th_raider() -> EnemyDefinition:
 	def.base_armor     = 5.0
 	def.xp_value       = 2.9
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.9
 	return def
@@ -302,6 +314,7 @@ static func create_th_berserker() -> EnemyDefinition:
 	def.base_armor     = 4.0
 	def.xp_value       = 4.0
 	def.health_drop_chance   = 0.09
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.7
 	return def
@@ -321,6 +334,7 @@ static func create_th_phalanx() -> EnemyDefinition:
 	def.base_armor     = 14.0
 	def.xp_value       = 4.4
 	def.health_drop_chance   = 0.10
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.4
 	return def
@@ -338,6 +352,7 @@ static func create_th_arbalist() -> EnemyDefinition:
 	def.base_armor     = 3.0
 	def.xp_value       = 3.6
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 205.0
 	## Procedural again: the orc pack ships no projectile sheet at all — Shot_Orthogonal and
@@ -361,6 +376,7 @@ static func create_th_warg() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 2.8
 	def.health_drop_chance   = 0.05
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.2
 	return def
@@ -378,6 +394,7 @@ static func create_th_troll() -> EnemyDefinition:
 	def.base_armor     = 13.0
 	def.xp_value       = 6.2
 	def.health_drop_chance   = 0.14
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.25
 	return def

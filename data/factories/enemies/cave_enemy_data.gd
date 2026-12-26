@@ -26,6 +26,7 @@ static func create_cave_fodder() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.4
 	def.health_drop_chance   = 0.04
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.2  ## Light — gets knocked around easily
 	return def
@@ -45,6 +46,7 @@ static func create_cave_swarmer() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.6
 	def.health_drop_chance   = 0.05
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -63,6 +65,7 @@ static func create_cave_brute() -> EnemyDefinition:
 	def.base_armor     = 8.0
 	def.xp_value       = 5.0
 	def.health_drop_chance   = 0.18
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.25  ## Barely moves when hit
 	def.sprite_scale         = Vector2(1.0, 1.0)
@@ -82,6 +85,7 @@ static func create_cave_bat() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.4
 	def.health_drop_chance   = 0.03
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.6  ## Very light — gets batted around
 	return def
@@ -100,6 +104,7 @@ static func create_cave_raider() -> EnemyDefinition:
 	def.base_armor     = 1.0
 	def.xp_value       = 1.2
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.85
 	return def
@@ -118,6 +123,7 @@ static func create_cave_skirmisher() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.5
 	def.health_drop_chance   = 0.04
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.3
 	return def

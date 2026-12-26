@@ -158,6 +158,7 @@ static func create() -> EnemyDefinition:
     def.combat_role = "MELEE"  # or "RANGED"
     def.move_speed = 60.0
     def.contact_damage = 15.0
+    def.loot_role = "brute"  # its row in LootTables.ENEMY_DROP_RATES; without one, an error at the start
     def.behavior_type = "chase"  # "chase", "ranged", "flee"
     # Optional: def.auto_attack = _create_ability()
     # Optional: def.skills = [SkillDefinition]
@@ -279,7 +280,7 @@ When a combo reaches mastered state, `MasteryApplicator.get_active_mastery_bonus
 
 ## Enemy Role Taxonomy
 
-Every enemy falls into one of six roles. Role is expressed via `def.tags` on the EnemyDefinition and drives spawn composition per phase.
+Every enemy falls into one of six roles. Role is expressed via `def.tags` on the EnemyDefinition and drives spawn composition per phase. What it drops follows `def.loot_role`.
 
 | Role | Speed | HP | Damage | Typical Count | Purpose |
 |------|-------|----|--------|--------------|---------|

@@ -30,6 +30,7 @@ static func create() -> EnemyDefinition:
 	def.base_armor     = 18.0
 	def.xp_value       = 300.0
 	def.health_drop_chance   = 0.85
+	def.loot_role            = "boss"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.05
 	def.sprite_scale         = Vector2(2.6, 2.6)

@@ -1040,7 +1040,6 @@ func _on_entity_killed(killer: Node, victim: Node) -> void:
 		_shake_camera(3.0, 0.12)
 
 	var pos: Vector2 = victim.global_position
-	var etype: String = victim.get("enemy_id") if victim.get("enemy_id") else "fodder"
 	var is_elite: bool = victim.get("is_elite") == true
 	var phase: int = GameManager.get_effective_phase()
 
@@ -1070,7 +1069,7 @@ func _on_entity_killed(killer: Node, victim: Node) -> void:
 		loot_find_mult = 1.0 + player.modifier_component.sum_modifiers("loot_find", "bonus")
 
 	## Roll against enemy loot table
-	var rates: Dictionary = LootTables.get_drop_table(etype)
+	var rates: Dictionary = LootTables.get_drop_table(victim.loot_role)
 	var resource_chance: float = rates.get("resource", 0.0) * loot_find_mult
 	var weapon_mod_chance: float = rates.get("weapon_mod", 0.0) * loot_find_mult
 

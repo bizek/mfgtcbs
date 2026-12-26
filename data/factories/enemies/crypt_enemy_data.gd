@@ -42,6 +42,7 @@ static func create_crypt_fodder() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.6
 	def.health_drop_chance   = 0.04
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.25   ## loose bones — scatters easily
 	return def
@@ -59,6 +60,7 @@ static func create_crypt_swarmer() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 0.5
 	def.health_drop_chance   = 0.03
+	def.loot_role            = "swarmer"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.6
 	def.sprite_scale         = Vector2(0.85, 0.85)
@@ -77,6 +79,7 @@ static func create_crypt_skirmisher() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 1.2
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.0
 	return def
@@ -94,6 +97,7 @@ static func create_crypt_raider() -> EnemyDefinition:
 	def.base_armor     = 3.0
 	def.xp_value       = 2.0
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "fodder"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.75
 	return def
@@ -111,6 +115,7 @@ static func create_crypt_ghost() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 1.5
 	def.health_drop_chance   = 0.05
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 1.4
 	def.base_modulate        = Color(1.0, 1.0, 1.0, 0.80)   ## reads as incorporeal
@@ -129,6 +134,7 @@ static func create_crypt_brute() -> EnemyDefinition:
 	def.base_armor     = 9.0
 	def.xp_value       = 6.0
 	def.health_drop_chance   = 0.20
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.25
 	def.sprite_scale         = Vector2(1.25, 1.25)
@@ -147,6 +153,7 @@ static func create_crypt_heavy() -> EnemyDefinition:
 	def.base_armor     = 12.0
 	def.xp_value       = 8.0
 	def.health_drop_chance   = 0.24
+	def.loot_role            = "brute"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.15
 	def.sprite_scale         = Vector2(1.35, 1.35)
@@ -167,6 +174,7 @@ static func create_crypt_cavalry() -> EnemyDefinition:
 	def.base_armor     = 4.0
 	def.xp_value       = 4.0
 	def.health_drop_chance   = 0.14
+	def.loot_role            = "stalker"
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.5
 	def.sprite_scale         = Vector2(1.2, 1.2)
@@ -187,6 +195,7 @@ static func create_crypt_archer() -> EnemyDefinition:
 	def.base_armor     = 1.0
 	def.xp_value       = 1.6
 	def.health_drop_chance   = 0.06
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 170.0
 	def.auto_attack = _arrow_attack(
@@ -208,6 +217,7 @@ static func create_crypt_zombie_archer() -> EnemyDefinition:
 	def.base_armor     = 2.0
 	def.xp_value       = 2.2
 	def.health_drop_chance   = 0.08
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 185.0
 	def.auto_attack = _arrow_attack(
@@ -229,6 +239,7 @@ static func create_crypt_caster() -> EnemyDefinition:
 	def.base_armor     = 0.0
 	def.xp_value       = 2.0
 	def.health_drop_chance   = 0.07
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 175.0
 	def.auto_attack = _spell_attack(
@@ -250,6 +261,7 @@ static func create_crypt_zombie_caster() -> EnemyDefinition:
 	def.base_armor     = 1.0
 	def.xp_value       = 2.6
 	def.health_drop_chance   = 0.09
+	def.loot_role            = "caster"
 	def.behavior_type        = "ranged"
 	def.preferred_range      = 190.0
 	def.auto_attack = _spell_attack(
