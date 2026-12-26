@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "source_mode": "timed_frames",
+  "clip_duration_ms": 667,
+  "notes": "Fighter 'cataclysm' (True Heroes III), 12 frames @ 18 fps, body + Cataclysm_Effect overlay composited, facing rows 0-1 inspected. Frame times from data/characters.gd; hit frame 7 from ChainFactory._cataclysm_phase. Windup f0-f3 left silent on purpose so the slam reads. No source audio.",
+  "cues": [
+    {
+      "id": "CAT01",
+      "priority": "support",
+      "placement_ms": 200,
+      "anchor_ms": 333,
+      "duration_ms": 180,
+      "peak_offset_ms": 133,
+      "precision": "estimated",
+      "visual": "Fighter leaps (f4) and spins downward wrapped in a white blade arc (f5-f6)",
+      "effect": "Rising sword whoosh that crests as the spin drops",
+      "prompt": "0.18-second fast sword whoosh, steel blade cutting air in a tight spin, pitch and loudness rising to a crest at 130 ms, then cut short, dry, no impact, no voice or music."
+    },
+    {
+      "id": "CAT02",
+      "priority": "hero",
+      "placement_ms": 379,
+      "anchor_ms": 389,
+      "duration_ms": 278,
+      "peak_offset_ms": 10,
+      "precision": "estimated",
+      "visual": "Blade slams into the ground: white crash flash (f7) becomes an expanding shockwave ring (f8)",
+      "effect": "Heavy ground slam: deep thump, metal-on-stone crack, short rumble tail",
+      "prompt": "0.28-second heavy sword slam into stone ground, sharp transient at 10 ms, deep low-frequency thump layered with a bright metallic crack, short rumbling decay, punchy retro game impact, no reverb wash, no voice or music."
+    },
+    {
+      "id": "CAT03",
+      "priority": "optional",
+      "placement_ms": 490,
+      "anchor_ms": 500,
+      "duration_ms": 170,
+      "peak_offset_ms": 10,
+      "precision": "estimated",
+      "visual": "Stone shards burst up around the impact (f9) and scatter outward (f10-f11)",
+      "effect": "Small rock debris scatter",
+      "prompt": "0.17-second small stone debris burst, a quick crumble of pebbles at 10 ms scattering and settling, light and dry, no big impact, no voice or music."
+    }
+  ]
+}
