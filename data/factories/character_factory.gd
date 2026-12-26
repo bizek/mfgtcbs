@@ -8,7 +8,6 @@ extends RefCounted
 ## Returns base-stat and armor ModifierDefinitions for the given character.
 ## base_stats must already have max_hp/move_speed overridden from CharacterData.
 static func build_base_modifiers(char_id: String, base_stats: Dictionary) -> Array[ModifierDefinition]:
-	var char_data: Dictionary = CharacterData.ALL.get(char_id, CharacterData.ALL["The Drifter"])
 	var mods: Array[ModifierDefinition] = []
 
 	for stat_name in base_stats:
@@ -19,7 +18,7 @@ static func build_base_modifiers(char_id: String, base_stats: Dictionary) -> Arr
 		mod.source_name = "base"
 		mods.append(mod)
 
-	var base_armor: float = char_data.get("base_armor", 0.0)
+	var base_armor: float = CharacterData.balance(char_id, "base_armor", 0.0)
 	if base_armor > 0.0:
 		var armor_mod := ModifierDefinition.new()
 		armor_mod.target_tag  = "Physical"

@@ -23,7 +23,7 @@ the 640x360 buffer and this is not in it.
 
 ### What it edits
 
-Six categories, **~1,970 tunables**, all *enumerated from live data* rather than hand-listed —
+Six categories, **~1,890 tunables**, all *enumerated from live data* rather than hand-listed —
 add a 13th character or a 25th enemy and it appears with no edit to the tool:
 
 | Category | Covers |
@@ -31,8 +31,8 @@ add a 13th character or a 25th enemy and it appears with no edit to the tool:
 | **CHARACTERS** | Per character: HP / armor / move speed, plus that character's whole stat sheet (crit, reach, dash, combo window, and its kit's own stats — the Warden's five hammer stats, the Spark's storm/familiar stats, etc.) |
 | **PLAYER** | The global baseline every character starts from, and the hurtbox / body collision shapes |
 | **COMBOS** | Every phase of every kit's light / heavy / channel graph and Q/E skills: cancel window, hit frame, telegraph speed, AoE damage / radius / forward offset, projectile count / speed / pierce / range, ground-zone radius / duration / tick, heals, shields |
-| **WEAPONS** | All 42: damage, attack speed, projectile speed / lifetime / count / spread, AoE, mod slots, drop weight |
-| **ENEMIES** | All 71: HP, contact damage, move speed, armor, XP, drop chance, aggro / engage / preferred range, retarget and attack intervals, knockback taken |
+| **WEAPONS** | All 42: damage, attack speed, projectile speed / lifetime / count / spread, AoE, blueprint price |
+| **ENEMIES** | All 71: HP, contact damage, move speed, armor, XP, drop chance, knockback taken. Preferred range only for those that shoot, attack interval only for those with an attack, reveal distance only for those that hide |
 | **DIFFICULTY** | Phase durations, the difficulty ramp, per-phase HP, touch-damage and spawn multipliers, the enemy cap (each level plays with its `crowd_scale` share of it) |
 
 ### How a change reaches the game

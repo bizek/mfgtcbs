@@ -128,8 +128,7 @@ static func get_all() -> Dictionary:
 ## carries SpriteFrames, ability graphs and group arrays that are not balance.
 const TUNABLE: Array[String] = [
 	"contact_damage", "move_speed", "base_armor", "xp_value", "health_drop_chance",
-	"aggro_range", "engage_distance", "preferred_range", "retarget_interval",
-	"aa_interval_override", "knockback_multiplier",
+	"aggro_range", "preferred_range", "aa_interval_override", "knockback_multiplier",
 ]
 
 static var _pristine: Dictionary = {}

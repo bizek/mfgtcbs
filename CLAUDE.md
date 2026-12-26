@@ -89,7 +89,7 @@ behavior from `_physics_process` because it is input-driven.
 | `docs/boss_authoring_reference.md` | Boss/miniboss authoring: choreography patterns, telegraphs, phase structure |
 | `docs/spell_effects_inventory.md` | Spell Effects packs I+II coverage record: every sheet's layout, fps, and engine home |
 | `docs/ui_pack_inventory.md` | Minifantasy UI Overhaul coverage record: every sheet's layout + atlas bands, what the game actually uses (one file), and the ranked gap list. Read before any UI/theme/glyph/cursor work |
-| `docs/dev_tools.md` | **Unit Editor (F12: the balance-tuning app, own OS window, ~1970 tunables across characters/player-hitbox/combos/weapons/enemies/difficulty, live-apply + bake-to-source)**, Training Room (flat sandbox: dummies, live class swap, DPS meter, slow-mo) and Animation Lab (F10: trim/retime anims, re-pin hit frames, author intro/loop/outro staging for held abilities) |
+| `docs/dev_tools.md` | **Unit Editor (F12: the balance-tuning app, own OS window, ~1890 tunables across characters/player-hitbox/combos/weapons/enemies/difficulty, live-apply + bake-to-source)**, Training Room (flat sandbox: dummies, live class swap, DPS meter, slow-mo) and Animation Lab (F10: trim/retime anims, re-pin hit frames, author intro/loop/outro staging for held abilities) |
 | `docs/audio_pipeline.md` + `docs/audio_asset_manifest.md` | AudioManager/SoundTable wiring, REAPER forge tooling, per-sound manifest |
 | `docs/release_pipeline.md` | Export presets, `build.ps1`, itch.io/Steam packaging |
 | `docs/balance_sim.md` | **Headless balance bot** (`tools/sim/`): plays every kit in the Training Room, measures picks / mods / loadouts / best builds, writes an HTML report. `--sim` gates all save writes |

@@ -11,11 +11,9 @@ extends Resource
 @export var sprite_sheet: SpriteFrames
 @export var hit_frame: int = 3
 @export var combat_role: String = "MELEE"      ## "MELEE" or "RANGED"
-@export var engage_distance: float = 20.0
 @export var move_speed: float = 25.0
-@export var aggro_range: float = 0.0
-@export var retarget_interval: float = 1.5
-@export var preferred_range: float = 0.0
+@export var aggro_range: float = 0.0           ## "Stealth" enemies: the player's distance at which they stop hiding
+@export var preferred_range: float = 0.0       ## behavior_type "ranged": stops this far from the player
 @export var aa_interval_override: float = 0.0  ## When > 0, overrides attack speed interval
 @export var xp_value: float = 10.0
 @export var is_elite: bool = false

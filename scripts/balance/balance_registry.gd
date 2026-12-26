@@ -444,17 +444,19 @@ const WEAPON_HINTS: Dictionary = {
 	"beam_range": {"section": "AREA", "label": "Beam Range", "min": 10.0, "max": 900.0, "step": 10.0, "suffix": "px"},
 	"orbit_radius": {"section": "AREA", "label": "Orbit Radius", "min": 5.0, "max": 300.0, "step": 2.0, "suffix": "px"},
 	"orbit_speed": {"section": "AREA", "label": "Orbit Speed", "min": 0.0, "max": 20.0, "step": 0.1},
-	"mod_slots": {"section": "META", "label": "Mod Slots", "min": 0.0, "max": 6.0, "step": 1.0},
-	"drop_weight": {"section": "META", "label": "Drop Weight", "min": 0.0, "max": 100.0, "step": 1.0,
-		"doc": "0 = never in the generic pool (class gear is picked by smart-loot instead)."},
+	"blueprint_cost": {"section": "META", "label": "Blueprint Price", "min": 0.0, "max": 1000.0, "step": 5.0,
+		"doc": "What the Research station charges for it."},
 }
 
 ## Weapon dictionary keys that are identity/presentation, not balance. Everything else in a
 ## weapon entry becomes a field, so a new numeric key is covered automatically.
+## The last two are left over from retired systems (mods per weapon, the generic drop pool):
+## nothing reads them, so a control for them would do nothing.
 const WEAPON_SKIP: Dictionary = {
 	"id": true, "display_name": true, "description": true, "behavior": true,
 	"damage_type": true, "tint": true, "unlock_id": true, "class_lock": true,
 	"kit": true, "rarity": true, "tier": true,
+	"mod_slots": true, "drop_weight": true,
 }
 
 
@@ -500,20 +502,36 @@ const ENEMY_FIELDS: Array = [
 	["base_armor", "CORE", "Armor", 0.0, 200.0, 1.0, "raw * (1 - armor / (armor + 100)).", ""],
 	["xp_value", "REWARD", "XP Value", 0.0, 500.0, 1.0, "", "xp"],
 	["health_drop_chance", "REWARD", "Health Drop", 0.0, 1.0, 0.01, "0-1 chance of a heart on death.", ""],
-	["aggro_range", "AI", "Aggro Range", 0.0, 900.0, 10.0, "0 = always aggressive.", "px"],
-	["engage_distance", "AI", "Engage Distance", 0.0, 400.0, 2.0, "How close before it attacks.", "px"],
-	["preferred_range", "AI", "Preferred Range", 0.0, 600.0, 5.0, "Ranged roles hold this distance.", "px"],
-	["retarget_interval", "AI", "Retarget Interval", 0.1, 10.0, 0.1, "", "s"],
+	["aggro_range", "AI", "Reveal Distance", 0.0, 900.0, 10.0, "How close you get before it stops hiding. 0 = 60.", "px"],
+	["preferred_range", "AI", "Preferred Range", 0.0, 600.0, 5.0, "It stops this far from you and shoots.", "px"],
 	["aa_interval_override", "AI", "Attack Interval", 0.0, 15.0, 0.05, "> 0 overrides attack-speed cadence.", "s"],
 	["knockback_multiplier", "AI", "Knockback Taken", 0.0, 4.0, 0.05, "< 1 for heavy enemies.", "x"],
 ]
 
 
+## Whether this enemy acts on the field at all. enemy.gd reads these three only for some of them,
+## and a control on the others would do nothing.
+static func _enemy_uses(def: EnemyDefinition, key: String) -> bool:
+	match key:
+		"aggro_range":
+			return "Stealth" in def.tags
+		"preferred_range":
+			return def.behavior_type == "ranged"
+		"aa_interval_override":
+			return def.auto_attack != null
+	return true
+
+
 static func _enemy_fields(enemy_id: String) -> Array[BalanceField]:
 	EnemyRegistry.build_all()
 	var out: Array[BalanceField] = []
+	var def: EnemyDefinition = EnemyRegistry.get_def(enemy_id)
+	if def == null:
+		return out
 	for row: Array in ENEMY_FIELDS:
 		var key: String = row[0]
+		if not _enemy_uses(def, key):
+			continue
 		var base_v: float = EnemyRegistry.base_value(enemy_id, key)
 		if is_nan(base_v):
 			continue
