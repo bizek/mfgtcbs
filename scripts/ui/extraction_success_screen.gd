@@ -113,6 +113,7 @@ func _build_loot_section(lv: VBoxContainer, resources_earned: int) -> void:
 	var resource_counts: Dictionary = { "small": 0, "medium": 0, "large": 0 }
 	var weapons_found: Array = []
 	var mods_found: Array = []
+	var trinkets_found: Array = []
 
 	for entry in manifest:
 		match entry.type:
@@ -125,6 +126,8 @@ func _build_loot_section(lv: VBoxContainer, resources_earned: int) -> void:
 				weapons_found.append(entry)
 			"mod":
 				mods_found.append(entry)
+			"trinket":
+				trinkets_found.append(entry)
 
 	var res_parts: Array = []
 	if resource_counts["small"]  > 0: res_parts.append("%d small"  % resource_counts["small"])
@@ -141,6 +144,10 @@ func _build_loot_section(lv: VBoxContainer, resources_earned: int) -> void:
 	for m in mods_found:
 		ReportView.tagged_line(lv, "  Mod:     %s" % m.name,
 				LootTables.RARITY_COLORS.get(m.rarity, Color.WHITE), m.rarity)
+
+	for t in trinkets_found:
+		ReportView.tagged_line(lv, "  Trinket:  %s" % t.name,
+				LootTables.RARITY_COLORS.get(t.rarity, Color.WHITE), t.rarity)
 
 	if manifest.is_empty():
 		ReportView.line(lv, "  (nothing hauled out)", Color(0.5, 0.5, 0.5))

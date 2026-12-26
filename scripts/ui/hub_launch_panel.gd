@@ -19,27 +19,30 @@ const _C_EMPTY := Color(0.42, 0.40, 0.44)      ## an unfilled slot
 const _C_WARN  := Color(0.831, 0.447, 0.102)   ## "you left something behind"
 const _C_RULE  := Color(0.165, 0.145, 0.125)
 
-## 307, not the base scene's 267 — the same height the Workshop panel already uses, so this
-## is an existing size in the family rather than a new one. The panel had ~78px of dead black
-## between the brief and BEGIN DESCENT; that space now carries the equipped class mods and a
-## readiness line, and 267 could not hold both for every character. Worst case is real: a
-## character whose passive_desc wraps to two lines (The Shade's is 79 chars) spends 31 of those
-## 78px on the brief alone, which left 47 — not enough for a labelled three-slot section.
-## The panel sizes itself to its content between these bounds (see _fit_to_content), because
-## its height genuinely varies: The Drifter has no passive line at all, while The Demon carries
-## a two-line passive AND a full three-mod loadout. A single fixed height cannot serve both —
-## pick the tall one and short characters get the dead space back, pick the short one and the
-## fullest loadout hides a mod behind a scrollbar.
+## 520 wide like the Armory, so class mods and trinkets sit side by side with each trinket's effect
+## on one line. At the scene's 400 a trinket card did not fit below the mods, and with three weapon
+## slots the last mod was already out of sight.
+const _PANEL_W := 520
+const _TRINKET_W := 252   ## inside the trinket card; the longest effect (Ember Heart's) needs 251
+
+## The panel sizes itself to its content, up to MAX (see _fit_to_content), because its height
+## genuinely varies: an empty loadout takes 216, the fullest one (three weapons, three mods, two
+## trinkets) takes 298, and the extra line for a locked destination makes that 319. A single fixed
+## height cannot serve both: the tall one leaves dead space under a small loadout, the short one
+## hides a mod behind a scrollbar.
 ##
 ## MAX is not a taste call: the hub's glyph bar starts at y=346, and a centred panel of height
 ## h ends at (360 + h) / 2, so 320 is the tallest that still clears it (ends at 340).
-const _PANEL_H_MIN := 267   ## the base scene's own height
 const _PANEL_H_MAX := 320
 const _PANEL_H_START := 315
 
 ## 17, not 20. The text is 13px, so 20 was 7px of air per row; at 17 the brief keeps a
 ## comfortable rhythm and gives back the height the class-mod section needs.
 const _ROW_H := 17
+## The label column. It leaves the values 430px, so the longest passive (The Shade's, 424) stays on one
+## line even beside a 6px scroll bar. The bar is there for one frame while the panel is laid out, and
+## text that wraps then makes the brief so tall that the bar stays.
+const _LABEL_W := 56
 
 @onready var _base:    HubPanelBase = $PanelBase
 @onready var _content: Control      = $PanelBase/ContentContainer
@@ -53,8 +56,9 @@ func _ready() -> void:
 		return
 	## Runtime only: center_in_viewport() measures the viewport, and in the editor that is the
 	## editor's own, which would misplace the preview.
-	_base.size.y = _PANEL_H_START
+	_base.size = Vector2(_PANEL_W, _PANEL_H_START)
 	_base.center_in_viewport()
+	_base.modulate.a = 0.0   ## until _fit_to_content() has set the height, or it jumps as it opens
 	## No populate() here — hub._open_panel() calls it the moment it adds us to the tree,
 	## so a self-populate built the whole panel TWICE on every open. (Ben 2026-07-30.)
 
@@ -72,10 +76,10 @@ func populate(pm: Node) -> void:
 	var root := MarginContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_theme_constant_override("margin_left",   10)
-	root.add_theme_constant_override("margin_top",     8)
-	root.add_theme_constant_override("margin_right",  10)
-	root.add_theme_constant_override("margin_bottom",  8)
+	root.add_theme_constant_override("margin_left",   8)
+	root.add_theme_constant_override("margin_top",    8)
+	root.add_theme_constant_override("margin_right",  8)
+	root.add_theme_constant_override("margin_bottom", 8)
 	_content.add_child(root)
 
 	var vbox := VBoxContainer.new()
@@ -87,8 +91,8 @@ func populate(pm: Node) -> void:
 
 	## ── Scrolling body ───────────────────────────────────────────────────────
 	## The cards scroll; the readiness line, the rule and BEGIN DESCENT do not. Per the
-	## project rule, SHOW_AS_NEEDED rather than SHOW_NEVER — 307px holds every character
-	## measured, but a future extra row must push a scrollbar rather than clip silently.
+	## project rule, SHOW_AS_NEEDED rather than SHOW_NEVER — the fullest loadout fits for every
+	## character, but a future extra row must push a scrollbar rather than clip silently.
 	## Keeping the button outside the scroll means it is reachable without scrolling no
 	## matter how long the brief gets.
 	var scroll := ScrollContainer.new()
@@ -111,13 +115,21 @@ func populate(pm: Node) -> void:
 	## ── Loadout card ─────────────────────────────────────────────────────────
 	var inner := _card(body, "DEPLOYMENT BRIEF")
 
-	## ── Character row ────────────────────────────────────────────────────────
-	_row(inner, "CHARACTER", char_data.get("display_name", char_id), char_col)
+	## The short rows go two to a line; one to a line, three weapon slots pushed the class mods
+	## below the fold.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 3)
+	inner.add_child(grid)
 
-	## Class label (dim, sits below character name)
+	## ── Character row ────────────────────────────────────────────────────────
+	_row(grid, "CHARACTER", char_data.get("display_name", char_id), char_col)
+
+	## Class label (dim, sits beside the character name)
 	var char_class: String = char_data.get("char_class", "")
 	if char_class != "":
-		_row(inner, "CLASS", char_class.to_upper(), Color(char_col.r * 0.55, char_col.g * 0.55, char_col.b * 0.55))
+		_row(grid, "CLASS", char_class.to_upper(), Color(char_col.r * 0.55, char_col.g * 0.55, char_col.b * 0.55))
 
 	## ── Weapon rows ──────────────────────────────────────────────────────────
 	if slot_count >= 2:
@@ -125,9 +137,9 @@ func populate(pm: Node) -> void:
 			var w: String = pm.get_character_weapon(char_id, s)
 			if w.is_empty():
 				w = "- none -"
-			_row(inner, "SLOT %d" % s, w, Color(0.800, 0.690, 0.565))
+			_row(grid, "SLOT %d" % s, w, Color(0.800, 0.690, 0.565))
 	else:
-		_row(inner, "WEAPON", pm.get_character_weapon(char_id, 1), _C_BODY)
+		_row(grid, "WEAPON", pm.get_character_weapon(char_id, 1), _C_BODY)
 
 	## The passive used to be built inside the single-slot branch, so buying an armory
 	## expansion silently deleted it from the brief. It describes the character, not the
@@ -137,8 +149,12 @@ func populate(pm: Node) -> void:
 		if not passive_desc.is_empty():
 			_row_passive(inner, "PASSIVE", passive_desc)
 
-	## ── Class mods ───────────────────────────────────────────────────────────
-	_build_class_mods(body, pm, char_id)
+	## ── Class mods and trinkets, side by side ────────────────────────────────
+	var gear := HBoxContainer.new()
+	gear.add_theme_constant_override("separation", 6)
+	body.add_child(gear)
+	_build_class_mods(gear, pm, char_id)
+	_build_trinkets(gear, pm, char_id)
 
 	## ── Readiness line ───────────────────────────────────────────────────────
 	## Outside the scroll: an "unspent points" warning that can be scrolled out of view
@@ -170,6 +186,7 @@ func populate(pm: Node) -> void:
 	vbox.add_child(btn)
 
 	_fit_to_content()
+	UINav.refocus_if_lost(self)   ## changing the destination rebuilds the button it was pressed on
 
 
 ## Shrinks or grows the panel to exactly what this character's brief needs.
@@ -188,8 +205,9 @@ func _fit_to_content() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(_base) or not is_instance_valid(_scroll) or not is_instance_valid(_body):
 		return
+	_base.modulate.a = 1.0
 	var delta: float = _body.get_combined_minimum_size().y - _scroll.size.y
-	var target: float = clampf(_base.size.y + delta, float(_PANEL_H_MIN), float(_PANEL_H_MAX))
+	var target: float = minf(_base.size.y + delta, float(_PANEL_H_MAX))
 	if absf(target - _base.size.y) < 1.0:
 		return
 	_base.size.y = target
@@ -206,6 +224,7 @@ func _fit_to_content() -> void:
 func _card(parent: Control, title: String, trailing: String = "") -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.size_flags_vertical   = Control.SIZE_SHRINK_BEGIN   ## flush, also beside a taller card
 	var cs := StyleBoxFlat.new()
 	cs.bg_color            = Color(0.082, 0.075, 0.063)
 	cs.border_color        = _C_RULE
@@ -221,16 +240,16 @@ func _card(parent: Control, title: String, trailing: String = "") -> VBoxContain
 	cm.mouse_filter          = Control.MOUSE_FILTER_IGNORE
 	cm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cm.size_flags_vertical   = Control.SIZE_EXPAND_FILL
-	cm.add_theme_constant_override("margin_left",   8)
+	cm.add_theme_constant_override("margin_left",   6)
 	cm.add_theme_constant_override("margin_top",    6)
-	cm.add_theme_constant_override("margin_right",  8)
+	cm.add_theme_constant_override("margin_right",  6)
 	cm.add_theme_constant_override("margin_bottom", 6)
 	card.add_child(cm)
 
 	var inner := VBoxContainer.new()
 	inner.mouse_filter          = Control.MOUSE_FILTER_IGNORE
 	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inner.add_theme_constant_override("separation", 4)
+	inner.add_theme_constant_override("separation", 3)
 	cm.add_child(inner)
 
 	var hdr := HBoxContainer.new()
@@ -265,11 +284,8 @@ func _build_class_mods(parent: Control, pm: Node, char_id: String) -> void:
 			filled += 1
 
 	var inner := _card(parent, "CLASS MODS", "%d / %d" % [filled, slots])
-	inner.add_theme_constant_override("separation", 3)
 
-	## Nothing equipped at all is one statement, not three identical empty rows — it reads
-	## better and it is what keeps the tallest character (a two-line passive plus this card)
-	## inside the panel without scrolling.
+	## Nothing equipped at all is one statement, not three identical empty rows.
 	if filled == 0:
 		var none_lbl := _lbl(inner, "none equipped - fit mods in the ARMORY", _FS_MD, _C_EMPTY)
 		none_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,35 +293,70 @@ func _build_class_mods(parent: Control, pm: Node, char_id: String) -> void:
 
 	for i in slots:
 		var mod_id: String = str(equipped[i]) if i < equipped.size() else ""
-
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 4)
-		hb.custom_minimum_size = Vector2(0, 15)
-		inner.add_child(hb)
-
 		if mod_id.is_empty():
-			## A gap in an otherwise-filled loadout IS worth a per-slot row — it is the
-			## actionable case, and it is only reachable once at least one mod is fitted.
-			var empty := _lbl(hb, "- empty -", _FS_MD, _C_EMPTY)
-			empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_slot_row(inner)
 			continue
-
 		var mdata: Dictionary = ClassModData.ALL.get(mod_id, {})
-		var name_lbl := _lbl(hb, "* " + str(mdata.get("name", mod_id)), _FS_MD,
-				mdata.get("color", _C_BODY))
-		## Must be allowed to SHRINK, and the row to fill, or the HBox sizes to the label's
-		## full text width and pushes the pill past the card edge — the same failure the
-		## armory hit at x=665 in a 640px viewport. clip_text lowers the minimum so the pill
-		## always lands inside, whatever a future mod is called.
-		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_lbl.clip_text             = true
+		_slot_row(inner, str(mdata.get("name", mod_id)), mdata.get("color", _C_BODY),
+				ClassModData.rarity_of(mod_id))
 
-		## Same tag art the armory and the haul manifest use, so all three screens say
-		## "rare" the same way. Falls back to the bare name when the sheet is missing.
-		var tag: Control = Icons.rarity_tag(ClassModData.rarity_of(mod_id))
-		if tag != null:
-			tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			hb.add_child(tag)
+
+## The trinkets this character wears, each with its effect in numbers: a trinket's name alone
+## does not say what it does.
+func _build_trinkets(parent: Control, pm: Node, char_id: String) -> void:
+	var slots: int  = pm.trinket_slots()
+	var worn: Array = pm.get_character_trinkets(char_id)
+
+	var filled: int = 0
+	for i in slots:
+		if i < worn.size() and str(worn[i]) != "":
+			filled += 1
+
+	var inner := _card(parent, "TRINKETS", "%d / %d" % [filled, slots])
+	inner.custom_minimum_size.x = _TRINKET_W   ## the class mods get the rest
+
+	if filled == 0:
+		_lbl(inner, "none worn - fit trinkets in the ARMORY", _FS_MD, _C_EMPTY)
+		return
+
+	for i in slots:
+		var id: String = str(worn[i]) if i < worn.size() else ""
+		if id.is_empty():
+			_slot_row(inner)
+			continue
+		var pair := VBoxContainer.new()
+		pair.add_theme_constant_override("separation", 0)
+		inner.add_child(pair)
+		var rarity: String = TrinketData.get_rarity(id)
+		_slot_row(pair, str(TrinketData.ALL.get(id, {}).get("display_name", id)),
+				LootTables.RARITY_COLORS.get(rarity, _C_BODY), rarity)
+		var effect := _lbl(pair, "  " + TrinketData.describe(id), _FS_MD, _C_BODY)
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## One slot of the cards above: "* NAME" with its rarity tag, or "- empty -" without a name.
+func _slot_row(parent: Control, item: String = "", col: Color = _C_EMPTY, rarity: String = "") -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 4)
+	hb.custom_minimum_size = Vector2(0, 15)
+	parent.add_child(hb)
+
+	## A gap in an otherwise-filled loadout IS worth a per-slot row — it is the
+	## actionable case, and it is only reachable once at least one slot is filled.
+	var name_lbl := _lbl(hb, "- empty -" if item.is_empty() else "* " + item, _FS_MD, col)
+	## Must be allowed to SHRINK, and the row to fill, or the HBox sizes to the label's
+	## full text width and pushes the pill past the card edge — the same failure the
+	## armory hit at x=665 in a 640px viewport. clip_text lowers the minimum so the pill
+	## always lands inside, whatever a future mod is called.
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.clip_text             = true
+
+	## Same tag art the armory and the haul manifest use, so all three screens say
+	## "rare" the same way. Falls back to the bare name when the sheet is missing.
+	var tag: Control = Icons.rarity_tag(rarity)
+	if tag != null:
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(tag)
 
 
 ## One line above the button: where this run goes, and what the player is about to leave
@@ -425,11 +476,12 @@ func _row(parent: Control, label: String, value: String, val_col: Color) -> void
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 6)
 	hb.custom_minimum_size = Vector2(0, _ROW_H)
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL   ## half a line each, see populate()
 	parent.add_child(hb)
 
 	var lbl := Label.new()
 	lbl.text                = label
-	lbl.custom_minimum_size = Vector2(72, 0)
+	lbl.custom_minimum_size = Vector2(_LABEL_W, 0)
 	lbl.add_theme_font_size_override("font_size", _FS_XS)
 	lbl.add_theme_color_override("font_color", _C_DIM)
 	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -451,7 +503,7 @@ func _row_passive(parent: Control, label: String, desc: String) -> void:
 
 	var lbl := Label.new()
 	lbl.text                = label
-	lbl.custom_minimum_size = Vector2(72, 0)
+	lbl.custom_minimum_size = Vector2(_LABEL_W, 0)
 	lbl.add_theme_font_size_override("font_size", _FS_XS)
 	lbl.add_theme_color_override("font_color", Color(0.314, 0.235, 0.157))
 	lbl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

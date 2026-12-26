@@ -112,6 +112,8 @@ static func wire_scroll_follow(scroll: ScrollContainer) -> void:
 
 
 static func _wire_scroll_recursive(node: Node, scroll: ScrollContainer) -> void:
+	if node.is_queued_for_deletion():
+		return   ## a row the caller has just replaced, wired when it was built
 	if node is Control and node != scroll:
 		var c: Control = node
 		if c.focus_mode == Control.FOCUS_ALL:

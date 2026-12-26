@@ -4,12 +4,20 @@ extends CanvasLayer
 ## InsurancePanel — in-run UI to designate one item as insured.
 ## Toggle with the "insurance" action ([I] / D-pad Up) during a run.
 ## Requires the insurance_license Workshop upgrade.
-## Lists all at-risk items (collected weapons, collected mods, mid-run equipped mods).
+## Lists all at-risk items (collected weapons, collected mods, mid-run equipped mods, trinkets).
 ## Pressing "Insure" on an item replaces any previous insured item.
 
+## Tallest the item list gets before it scrolls: the panel around it needs 91 of the 360 px.
+const LIST_MAX_H: float = 240.0
+
 var _panel: ColorRect
+var _scroll: ScrollContainer
 var _item_vbox: VBoxContainer
+var _items: Array = []  ## what the rows show, see _rebuild_rows
 var _rows: Array = []  ## [{item: {id, type, display}, label: Label, btn: Button}]
+## Which copy is insured when the bag holds the same trinket twice. GameManager only stores the
+## id and keeps one copy, so without this both rows would claim to be insured.
+var _insured_copy: int = 0
 
 
 func _ready() -> void:
@@ -19,6 +27,9 @@ func _ready() -> void:
 	visible = false
 	GameManager.insured_item_changed.connect(func(_id: String): _refresh_rows())
 	GameManager.loot_changed.connect(func(_v: float): if visible: _rebuild_rows())
+	## The run can end while it is open, and the end screens lie on a lower layer.
+	GameManager.run_failed.connect(hide.unbind(1))
+	GameManager.extraction_successful.connect(hide)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -93,9 +104,21 @@ func _build_ui() -> void:
 	sub_lbl.modulate = Color(0.65, 0.65, 0.72)
 	outer.add_child(sub_lbl)
 
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(_scroll)
+
+	## The selection frame is drawn 2 px outside its button, and the scroll box cuts off what
+	## sticks out, so the rows keep this far from its edge.
+	var room := MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "top", "right", "bottom"]:
+		room.add_theme_constant_override("margin_" + side, 3)
+	_scroll.add_child(room)
+
 	_item_vbox = VBoxContainer.new()
 	_item_vbox.add_theme_constant_override("separation", 4)
-	outer.add_child(_item_vbox)
+	room.add_child(_item_vbox)
 
 	var glyph_bar := GlyphBar.build([["confirm", "Insure"], ["back", "Close"]])
 	outer.add_child(glyph_bar)
@@ -104,10 +127,6 @@ func _build_ui() -> void:
 
 
 func _rebuild_rows() -> void:
-	for child in _item_vbox.get_children():
-		child.queue_free()
-	_rows.clear()
-
 	var items: Array = []
 
 	for w in GameManager.collected_weapons:
@@ -130,12 +149,36 @@ func _rebuild_rows() -> void:
 				"display": "[Mod] %s (slot %d)" % [m_display, int(slot) + 1]
 			})
 
+	var trinkets: Array = GameManager.collected_trinkets
+	for i: int in trinkets.size():
+		var t: String = trinkets[i]
+		items.append({
+			"id": t,
+			"type": "trinket",
+			"copy": trinkets.slice(0, i).count(t),
+			"display": "[Trinket] " + str(TrinketData.ALL.get(t, {}).get("display_name", t)),
+			"effect": TrinketData.describe(t),
+			"color": LootTables.RARITY_COLORS.get(TrinketData.get_rarity(t), Color.WHITE),
+		})
+
+	## Every coin picked up while the panel is open ends up here. Rebuilding for those would drop
+	## the controller's focus each time, so the rows stay until the list itself changes.
+	if items == _items and _item_vbox.get_child_count() > 0:
+		return
+	_items = items
+
+	for child in _item_vbox.get_children():
+		_item_vbox.remove_child(child)   ## now, not at frame end, or it still counts in _fit_list
+		child.queue_free()
+	_rows.clear()
+
 	if items.is_empty():
 		var empty := Label.new()
 		empty.text = "No items at risk this run."
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.modulate = Color(0.55, 0.55, 0.62)
 		_item_vbox.add_child(empty)
+		_fit_list()
 		return
 
 	for item in items:
@@ -143,20 +186,42 @@ func _rebuild_rows() -> void:
 		hbox.add_theme_constant_override("separation", 6)
 		_item_vbox.add_child(hbox)
 
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text.add_theme_constant_override("separation", 0)
+		hbox.add_child(text)
+
 		var lbl := Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hbox.add_child(lbl)
+		text.add_child(lbl)
+		if item.has("effect"):
+			## White under the tint from _refresh_rows, or the theme's bone text dulls the rarity colour.
+			lbl.add_theme_color_override("font_color", Color.WHITE)
+			var effect := Label.new()
+			effect.text = "  " + str(item["effect"])
+			text.add_child(effect)
 
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(64.0, 0.0)
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(btn)
 
-		var cap_id: String = item["id"]
-		btn.pressed.connect(func(): GameManager.set_insured_item(cap_id))
+		btn.pressed.connect(func():
+			_insured_copy = item.get("copy", 0)
+			GameManager.set_insured_item(item["id"]))
 
 		_rows.append({"item": item, "label": lbl, "btn": btn})
 
 	_refresh_rows()
+	_fit_list()
+	UINav.wire_scroll_follow(_scroll)
+	UINav.refocus_if_lost(_panel)
+
+
+## As tall as its rows, up to LIST_MAX_H; a ScrollContainer asks for no height of its own.
+func _fit_list() -> void:
+	var list: Control = _scroll.get_child(0)
+	_scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, LIST_MAX_H)
 
 
 func _refresh_rows() -> void:
@@ -165,7 +230,7 @@ func _refresh_rows() -> void:
 		var item: Dictionary = row["item"]
 		var lbl: Label = row["label"]
 		var btn: Button = row["btn"]
-		var is_insured: bool = (item["id"] == insured)
+		var is_insured: bool = item["id"] == insured and item.get("copy", 0) == _insured_copy
 
 		if is_insured:
 			lbl.text = "[*] " + item["display"]
@@ -174,6 +239,6 @@ func _refresh_rows() -> void:
 			btn.disabled = true
 		else:
 			lbl.text = item["display"]
-			lbl.modulate = Color(0.82, 0.82, 0.87)
+			lbl.modulate = item.get("color", Color(0.82, 0.82, 0.87))
 			btn.text = "Insure"
 			btn.disabled = false

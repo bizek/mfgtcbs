@@ -39,14 +39,14 @@ Spend banked **passive points** into the passive skill tree (Core + Might / Fine
 Run statistics and personal bests: runs completed, extractions, deaths, kills, deepest phase reached, loot records. Read-only. Script: `hub_records_panel.gd`.
 
 ### Launch Pad
-Start the next run. Script: `hub_launch_panel.gd`.
+Start the next run. Shows what the selected character takes along (weapons, passive, class mods, worn trinkets with their effects), the destination, and a warning about unspent passive points. Script: `hub_launch_panel.gd`.
 
 ---
 
 ## Shipped, but not as their own station
 
 - **Codex** — the mod-combo discovery viewer ships as `CodexGridPanel` (`scripts/ui/codex_grid_panel.gd`), embedded inside the **Armory** panel rather than as an eighth station. In-run discoveries pop through `combo_discovery_popup.gd`.
-- **Insurance UI** — `insurance_panel.gd` is an in-run `CanvasLayer` added by `main_arena.gd`, not a hub station. The player designates the insured item during the run, not before it.
+- **Insurance UI** — `insurance_panel.gd` is an in-run `CanvasLayer` added by `main_arena.gd`, not a hub station. The player designates the insured item during the run, not before it: any weapon, mod or trinket found so far. On death or abandoning the run it is kept, everything else found is lost.
 
 ## Not Yet Implemented
 
