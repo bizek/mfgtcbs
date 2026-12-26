@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Hound/Attack.png" id="1_gj00p"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_yfdug"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Hound/Dmg.png" id="2_yfdug"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Hound/Die.png" id="3_odhlp"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Hound/Idle.png" id="4_keqxb"]
@@ -499,6 +500,7 @@ size = Vector2(12, 10)
 [node name="ThHound" type="CharacterBody2D" unique_id=900282971]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_yfdug")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1169195833]
 sprite_frames = SubResource("SpriteFrames_r84e7")
@@ -507,7 +509,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=747506792]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=951208765]
 shape = SubResource("RectangleShape2D_vnyu1")

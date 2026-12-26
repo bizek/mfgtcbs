@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Phalanx/Attack.png" id="1_5xaq3"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_o40jg"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Phalanx/Dmg.png" id="2_o40jg"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Phalanx/Die.png" id="3_itvb8"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Phalanx/Idle.png" id="4_6yuqm"]
@@ -443,6 +444,7 @@ size = Vector2(12, 12)
 [node name="ThPhalanx" type="CharacterBody2D" unique_id=584722770]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_o40jg")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1874769923]
 sprite_frames = SubResource("SpriteFrames_h8gmj")
@@ -451,7 +453,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=164058248]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=1627881658]
 shape = SubResource("RectangleShape2D_tipm0")

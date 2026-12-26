@@ -541,7 +541,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=116455890]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=1460932741]
 shape = SubResource("RectangleShape2D_ib5r3")

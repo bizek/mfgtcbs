@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Zealot/Attack.png" id="1_m5rbu"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_tytil"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Zealot/Dmg.png" id="2_tytil"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Zealot/Die.png" id="3_xbacg"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Zealot/Idle.png" id="4_5e623"]
@@ -451,6 +452,7 @@ size = Vector2(10, 10)
 [node name="ThZealot" type="CharacterBody2D" unique_id=353183204]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_tytil")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1884176136]
 sprite_frames = SubResource("SpriteFrames_kbrly")
@@ -459,7 +461,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=1046280100]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=1410294924]
 shape = SubResource("RectangleShape2D_7roh1")

@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_da4n0"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Berserker/Attack.png" id="1_hh34i"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Berserker/Dmg.png" id="2_da4n0"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Berserker/Die.png" id="3_2yx7j"]
@@ -443,6 +444,7 @@ size = Vector2(11, 11)
 [node name="ThBerserker" type="CharacterBody2D" unique_id=1695069505]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_da4n0")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=185159007]
 sprite_frames = SubResource("SpriteFrames_6rtpx")
@@ -451,7 +453,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=1169277993]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=1695403115]
 shape = SubResource("RectangleShape2D_iogyp")

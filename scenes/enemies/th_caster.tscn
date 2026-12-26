@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Choosen_Ones/Dark_Channeler/Possess.png" id="1_1drer"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_ry7ql"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Choosen_Ones/Dark_Channeler/Dmg.png" id="2_ry7ql"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Choosen_Ones/Dark_Channeler/Die.png" id="3_1butu"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Choosen_Ones/Dark_Channeler/Idle.png" id="4_2jbe7"]
@@ -539,6 +540,7 @@ size = Vector2(10, 10)
 [node name="ThCaster" type="CharacterBody2D" unique_id=219124402]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_ry7ql")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=275092055]
 sprite_frames = SubResource("SpriteFrames_i6cua")
@@ -547,7 +549,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=90496383]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=697857290]
 shape = SubResource("RectangleShape2D_e0p0b")

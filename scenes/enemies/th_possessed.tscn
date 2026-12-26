@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_cw82p"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Cultist/Attack.png" id="1_wc6cr"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Cultist/Dmg.png" id="2_cw82p"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Possessed/Dark_Cultist/Die.png" id="3_74nn5"]
@@ -547,6 +548,7 @@ size = Vector2(10, 10)
 [node name="ThPossessed" type="CharacterBody2D" unique_id=762615182]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_cw82p")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=83181357]
 sprite_frames = SubResource("SpriteFrames_grhvc")
@@ -555,7 +557,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=365849835]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=1281654479]
 shape = SubResource("RectangleShape2D_xyolw")

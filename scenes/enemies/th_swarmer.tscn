@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Hound/Attack.png" id="1_brnr5"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_gy0ct"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Hound/Dmg.png" id="2_gy0ct"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Hound/Die.png" id="3_31y46"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Cannon_Fodder/Hound/Idle.png" id="4_7k7yj"]
@@ -451,6 +452,7 @@ size = Vector2(11, 9)
 [node name="ThSwarmer" type="CharacterBody2D" unique_id=1475433876]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_gy0ct")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=776921366]
 sprite_frames = SubResource("SpriteFrames_4ck8b")
@@ -459,7 +461,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=790465079]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=2018942827]
 shape = SubResource("RectangleShape2D_c4fve")

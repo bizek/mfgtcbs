@@ -166,7 +166,7 @@ static func create() -> EnemyDefinition:
 ```
 2. Register in `EnemyRegistry.build_all()`: `_definitions["foo"] = FooData.create()`
 3. Add scene reference in `EnemySpawnManager` + wire spawn logic
-4. Scene needs: CharacterBody2D with Sprite (AnimatedSprite2D) + Hurtbox (Area2D) child nodes, script = `enemy.gd`
+4. Scene needs: CharacterBody2D with Sprite (AnimatedSprite2D) + Hurtbox (Area2D) child nodes, script = `enemy.gd`. The Hurtbox's `collision_mask` must include layer 1 (player), Godot's default: that overlap is what makes touching the enemy hurt. At 0 the enemy looks fine and is harmless
 
 `setup_from_enemy_def(def)` handles all stat/component/behavior wiring automatically.
 

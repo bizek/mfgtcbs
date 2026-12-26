@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_3bnd5"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Devoted_Brothers/Devoted_Blade/Attack.png" id="1_6ahkv"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Devoted_Brothers/Devoted_Blade/Dmg.png" id="2_3bnd5"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Brotherhood_v1.0/Dark_Brotherhood/Devoted_Brothers/Devoted_Blade/Die.png" id="3_guyt4"]
@@ -531,6 +532,7 @@ size = Vector2(10, 10)
 [node name="ThSkirmisher" type="CharacterBody2D" unique_id=718232083]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_3bnd5")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=1006639446]
 sprite_frames = SubResource("SpriteFrames_s8a7p")
@@ -539,7 +541,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=378030261]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=2084031309]
 shape = SubResource("RectangleShape2D_wdnpx")

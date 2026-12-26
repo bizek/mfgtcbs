@@ -312,6 +312,12 @@ static func generate() -> Array[String]:
 		body.collision_layer = 2               ## enemies
 		body.collision_mask = 3                ## player + enemies
 		body.set_script(enemy_script)
+		if body.get_script() == null:
+			## The run started before the autoloads existed, so enemy.gd did not compile. All of The
+			## Threshold was once saved like this: bodies without a script, which nothing can spawn.
+			log.append("  NO SCRIPT %s: run this once the autoloads are loaded" % node_name)
+			body.free()
+			continue
 
 		var sprite := AnimatedSprite2D.new()
 		sprite.name = "Sprite"
@@ -324,7 +330,7 @@ static func generate() -> Array[String]:
 		var hurtbox := Area2D.new()
 		hurtbox.name = "Hurtbox"
 		hurtbox.collision_layer = 2
-		hurtbox.collision_mask = 0
+		hurtbox.collision_mask = 1             ## player: what makes touching it hurt
 		body.add_child(hurtbox)
 		hurtbox.owner = body
 

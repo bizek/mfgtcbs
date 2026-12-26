@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Arbalist/Shot_Orthogonal.png" id="1_e0v30"]
+[ext_resource type="Script" path="res://scripts/entities/enemy.gd" id="1_soiy6"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Arbalist/Dmg.png" id="2_soiy6"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Arbalist/Die.png" id="3_naolh"]
 [ext_resource type="Texture2D" path="res://assets/minifantasy/Minifantasy_Dark_Orc_Army_v1.0/Dark_Orc_Army/Warbreed_Orcs/Warbreed_Arbalist/Idle.png" id="4_l1hk8"]
@@ -475,6 +476,7 @@ size = Vector2(11, 11)
 [node name="ThArbalist" type="CharacterBody2D" unique_id=684846239]
 collision_layer = 2
 collision_mask = 3
+script = ExtResource("1_soiy6")
 
 [node name="Sprite" type="AnimatedSprite2D" parent="." unique_id=9799450]
 sprite_frames = SubResource("SpriteFrames_f2ufw")
@@ -483,7 +485,6 @@ autoplay = "idle"
 
 [node name="Hurtbox" type="Area2D" parent="." unique_id=1879868338]
 collision_layer = 2
-collision_mask = 0
 
 [node name="CollisionShape" type="CollisionShape2D" parent="Hurtbox" unique_id=556880497]
 shape = SubResource("RectangleShape2D_xorux")
