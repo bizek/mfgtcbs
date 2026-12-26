@@ -414,7 +414,7 @@ const PILE_SEED_RADIUS: float = 46.0    ## how far he can reach for the FIRST bo
 const PILE_LINK_RADIUS: float = 26.0    ## body-to-body hop distance for every one after it
 ## The cap is a STAT (_base_stats.pile_capacity), not a constant, so class mods and level-up picks
 ## can raise it through the ordinary modifier path. Uncapped this would grab a whole phase-4 pile
-## (max_enemies is 90) and delete the encounter, which is the thing Ben flagged first.
+## (dozens of bodies) and delete the encounter, which is the thing Ben flagged first.
 const PILE_CARRY_SLOW: float = -0.35    ## he is carrying six people; move_speed bonus while held
 ## The ball. Carried bodies are packed into a flat DISC (sunflower / golden-angle layout — even
 ## density, no gaps), upright, animations frozen: a plain cartoon circle of goblins, not a

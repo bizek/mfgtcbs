@@ -36,7 +36,7 @@ def.xp_value = 200.0
 def.health_drop_chance = 1.0        # always drops health on kill
 ```
 
-Register in `EnemyRegistry.build_all()` and wire a spawn call in `EnemySpawnManager` using `_spawn_boss_bypass_cap()` (bypasses the enemy cap).
+Register in `EnemyRegistry.build_all()` and wire a spawn call in `EnemySpawnManager` using `_spawn_boss_bypass_cap()` (bypasses the enemy cap, and puts a boss that would land in or against a wall on the nearest open floor).
 
 Bosses **reuse** the `brute.tscn` scene (CharacterBody2D, AnimatedSprite2D, Hurtbox Area2D, `enemy.gd` script). No dedicated scene file is required unless the boss needs custom node structure (e.g., attachments).
 

@@ -23,6 +23,8 @@ var block_bounds: Array[Rect2] = []
 var block_count: int = 0
 var total_height: float = 0.0
 var level_width: float = 648.0
+## Share of the usual enemy cap this level plays with (LevelData crowd_scale).
+var crowd_scale: float = 1.0
 
 var _loaders: Array[Node2D] = []
 var _event_anchors: Array[Dictionary] = []
@@ -206,6 +208,7 @@ func register_spawn_zones_with(spawn_manager: Node) -> void:
 			sz.pool_override,
 			sz.min_distance_from_player,
 		)
+	spawn_manager.crowd_scale = crowd_scale
 
 
 func register_nav_with(flow_field: Node2D) -> void:

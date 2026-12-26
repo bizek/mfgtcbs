@@ -24,9 +24,6 @@ const GATEWAY_CLEARANCE: float = 20.0
 ## Furthest above or below the player a gateway may open with its dome still on screen.
 const GATEWAY_MAX_RISE: float = 110.0
 
-## Enemy cap as a share of the stack's (LevelData room_map.crowd_scale).
-var crowd_scale: float = 1.0
-
 ## The room whose entry starts the miniboss fight (-1 = none), and where it stands. A stack ambushes
 ## the player at the halfway depth milestone instead.
 var miniboss_section: int = -1
@@ -166,16 +163,13 @@ func _measure_walk(loader: LdtkLoader, errors: Array) -> void:
 func register_nav_with(flow_field: Node2D) -> void:
 	super(flow_field)
 	## Rooms are separated by walls, so what happens behind one stays there: straight shots stop
-	## at walls and enemies do not aim through them. Everybody comes through doorways, so paths keep
-	## clear of their corners.
+	## at walls and enemies do not aim through them.
 	flow_field.walls_block_sight = true
-	flow_field.keep_off_walls()
 
 
 func register_spawn_zones_with(spawn_manager: Node) -> void:
 	super(spawn_manager)
 	spawn_manager.max_walk = MAX_SPAWN_WALK
-	spawn_manager.crowd_scale = crowd_scale
 
 
 ## The furthest open floor within `reach` that the player can see from `from`: leaving is a run

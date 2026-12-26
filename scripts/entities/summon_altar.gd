@@ -100,22 +100,17 @@ func _process(_delta: float) -> void:
 
 
 func _summon() -> void:
+	var offset := Vector2(randf_range(-60.0, 60.0), randf_range(-40.0, 40.0))
+	_elite_enemy = EnemySpawnManager.spawn_forced_elite_at(ELITE_ENEMY_ID, global_position + offset)
+	if _elite_enemy == null:
+		return  ## nothing came, so nothing was beaten: no reward, and the altar can be tried again
+
 	_used = true
 	if _prompt_label:
 		_prompt_label.visible = false
 	if _status_label:
 		_status_label.text = "Summoned..."
 		_status_label.visible = true
-
-	var offset := Vector2(randf_range(-60.0, 60.0), randf_range(-40.0, 40.0))
-	var spawn_pos: Vector2 = global_position + offset
-
-	var elite: Node2D = EnemySpawnManager.spawn_forced_elite_at(ELITE_ENEMY_ID, spawn_pos)
-	_elite_enemy = elite
-
-	if elite == null:
-		_on_elite_killed()
-		return
 
 	## Connect via EventBus if a direct signal isn't available
 	EventBus.on_kill.connect(_check_elite_killed)

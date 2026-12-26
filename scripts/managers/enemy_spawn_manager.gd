@@ -81,7 +81,9 @@ var spawn_timer: float = 0.0
 ## interval does not make waves trivially kiteable. See docs/pacing_rebalance.md.
 var base_spawn_interval: float = 5.25   ## was 4.5
 var enemies_per_spawn: int = 2
-var max_enemies: int = 90
+## Most enemies alive at once in the open. A level with walls plays with a share of it (crowd_scale).
+const MAX_ENEMIES: int = 90
+var max_enemies: int = MAX_ENEMIES
 var active_enemies: int = 0
 var arena_bounds: Rect2 = Rect2(-320, -240, 640, 480)
 var player_ref: Node2D = null
@@ -119,11 +121,11 @@ const ZONE_SPAWN_ATTEMPTS: int = 24
 const RECYCLE_DISTANCE: float = 720.0
 const RECYCLE_INTERVAL: float = 1.0
 
-## ── Folded maps ──────────────────────────────────────────────────────────────
+## ── Set by the level ─────────────────────────────────────────────────────────
+## BlockManager / RoomMap set these when they register their zones; configure_level resets them.
+var crowd_scale: float = 1.0     ## share of the enemy cap this level plays with (LevelData)
 ## On a map of rooms, "just off screen" can be the far side of a wall and a long walk round.
-## A room map sets these when it registers its zones; configure_level puts the strip's rules back.
 var max_walk: float = 0.0        ## furthest a wave enemy may spawn from the player on foot; 0 = any
-var crowd_scale: float = 1.0     ## share of the usual enemy cap, for maps with less floor
 ## How much further than max_walk an enemy may fall behind before it is recycled.
 const RECYCLE_WALK_SLACK: float = 300.0
 const WAVE_SPAWN_META: StringName = &"wave_spawn"
@@ -389,7 +391,7 @@ func _spawn_enemy_at_edge(enemy_id: String, scene: PackedScene, can_be_elite: bo
 ## ── Boss spawn helpers ───────────────────────────────────────────────────────
 
 func _spawn_boss_bypass_cap(enemy_id: String, scene: PackedScene, pos: Vector2) -> Node2D:
-	## Bosses are one-shot spawns — bypass max_enemies so a saturated arena
+	## One-shot spawns (bosses, the altar's elite) — bypass max_enemies so a saturated arena
 	## doesn't silently swallow them. All other wiring mirrors _spawn_from_def.
 	if scene == null:
 		return null
@@ -397,7 +399,7 @@ func _spawn_boss_bypass_cap(enemy_id: String, scene: PackedScene, pos: Vector2) 
 	var enemy: Node2D = scene.instantiate()
 	if def:
 		enemy.setup_from_enemy_def(def)
-	enemy.global_position = pos
+	enemy.global_position = _nearest_valid_spawn(pos)
 	var difficulty: float = _get_effective_difficulty()
 	if enemy.has_method("apply_difficulty_scaling"):
 		enemy.apply_difficulty_scaling(difficulty)
@@ -458,7 +460,7 @@ func spawn_add(enemy_id: String, pos: Vector2) -> Node2D:
 	var scene: PackedScene = _get_scene_for_id(enemy_id)
 	if scene == null:
 		return null
-	return _spawn_from_def(enemy_id, scene, pos, _get_effective_difficulty(), false)
+	return _spawn_from_def(enemy_id, scene, _nearest_valid_spawn(pos), _get_effective_difficulty(), false)
 
 
 func spawn_named_boss_at(boss_id: String, pos: Vector2) -> Node2D:
@@ -505,13 +507,14 @@ func _spawn_herald_pack() -> void:
 
 
 ## Spawn a guaranteed-elite enemy at a specific world position.
-## Used by SummonAltar. Bypasses the probabilistic elite roll in _spawn_from_def.
+## Used by SummonAltar. Bypasses the probabilistic elite roll in _spawn_from_def, and the enemy
+## cap: the player asked for this one.
 func spawn_forced_elite_at(enemy_id: String, pos: Vector2) -> Node2D:
 	var scene: PackedScene = _get_scene_for_id(enemy_id)
 	if scene == null:
 		push_warning("[EnemySpawnManager] spawn_forced_elite_at: no scene for '%s'" % enemy_id)
 		return null
-	var enemy: Node2D = _spawn_from_def(enemy_id, scene, pos, _get_effective_difficulty(), false)
+	var enemy: Node2D = _spawn_boss_bypass_cap(enemy_id, scene, pos)
 	if enemy != null and enemy.has_method("apply_elite_modifier"):
 		enemy.apply_elite_modifier()
 	return enemy
@@ -608,7 +611,7 @@ func _spawn_mult(phase_idx: int) -> float:
 ## and by the Unit Editor's live-apply.
 func apply_balance_overrides() -> void:
 	max_enemies = roundi(crowd_scale * float(
-			BalanceOverrides.get_int(BalanceOverrides.difficulty_path("max_enemies"), 90)))
+			BalanceOverrides.get_int(BalanceOverrides.difficulty_path("max_enemies"), MAX_ENEMIES)))
 
 
 ## ── Spawn position helpers ────────────────────────────────────────────────────
@@ -630,20 +633,9 @@ func _is_within_walk(pos: Vector2, limit: float) -> bool:
 
 
 func _nearest_valid_spawn(from: Vector2) -> Vector2:
-	## Expand outward in 16 px rings until a walkable+reachable cell is found.
-	## Used as a last-resort fallback so the circle path never hard-fails.
-	if flow_field == null or not flow_field.is_active():
-		return from
-	const STEP: float = 16.0
-	for ring in range(1, 14):
-		for dy in range(-ring, ring + 1):
-			for dx in range(-ring, ring + 1):
-				if absi(dx) != ring and absi(dy) != ring:
-					continue
-				var candidate: Vector2 = from + Vector2(float(dx) * STEP, float(dy) * STEP)
-				if flow_field.is_walkable(candidate) and flow_field.is_reachable(candidate):
-					return candidate
-	return from
+	## `from` if a body has room there (always, in an open arena), otherwise the closest spot where
+	## it does. For everything placed at a fixed offset instead of picked from the ring.
+	return from if flow_field == null else flow_field.nearest_clear(from)
 
 
 func _pick_pack_offset(base: Vector2, spread: float) -> Vector2:

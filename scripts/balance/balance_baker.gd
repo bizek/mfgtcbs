@@ -380,7 +380,7 @@ static func _bake_difficulty(edits: Dictionary, touched: Dictionary, path: Strin
 					"(const DIFFICULTY_SCALE_RATE: float = )(-?\\d+(\\.\\d+)?)", value)
 		"max_enemies":
 			return _bake_simple(edits, touched, SPAWN_MANAGER,
-					"(var max_enemies: int = )(-?\\d+)", value)
+					"(const MAX_ENEMIES: int = )(-?\\d+)", value)
 	return false
 
 

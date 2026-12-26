@@ -29,6 +29,8 @@ const MIN_REBUILD_INTERVAL: float = 0.2
 ## Max flood work per frame; a full descent flood (~49k cells, ~15 ms debug)
 ## spreads across ~5-6 frames while queries keep reading the published field.
 const FLOOD_BUDGET_USEC: int = 2500
+## How far nearest_clear() looks, in cells.
+const CLEAR_SEARCH_CELLS: int = 40
 
 var target: Node2D = null
 ## Set by a room map: walls stop straight shots and enemies do not attack through them. Off
@@ -55,7 +57,7 @@ var _dist_back: PackedInt32Array = PackedInt32Array()
 ## Lazily-computed flow directions, invalidated each rebuild
 var _flow: PackedVector2Array = PackedVector2Array()
 var _flow_valid: PackedByteArray = PackedByteArray()
-## 1 = open cell with a wall next to it; empty unless keep_off_walls() was asked for
+## 1 = a wall is next to this cell, or is this cell. Paths keep off these where there is room to.
 var _beside_wall: PackedByteArray = PackedByteArray()
 ## Preallocated BFS ring queue (each cell enqueued at most once)
 var _queue: PackedInt32Array = PackedInt32Array()
@@ -89,7 +91,6 @@ func clear_blocks() -> void:
 	_circles.clear()
 	_active = false
 	walls_block_sight = false
-	_beside_wall.clear()
 	_last_target_cell = -2
 
 
@@ -175,6 +176,7 @@ func finalize() -> void:
 				var center := _origin + Vector2((float(cx) + 0.5) * NAV_CELL, (float(cy) + 0.5) * NAV_CELL)
 				if center.distance_to(cpos) <= r:
 					_solid[cy * _cols + cx] = 1
+	_mark_beside_walls()
 
 	_dist.resize(_total)
 	_dist.fill(UNREACHED)
@@ -355,6 +357,19 @@ func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 	return true
 
 
+## `world_pos` when a body has room there, otherwise the nearest spot where it does: reachable floor with
+## no wall next to it. A body placed inside a wall, or past the edge of the level, may never get out.
+func nearest_clear(world_pos: Vector2) -> Vector2:
+	if not _active:
+		return world_pos
+	var idx: int = _cell_index(world_pos.clamp(
+			_origin, _origin + Vector2(_cols, _rows) * NAV_CELL - Vector2.ONE))
+	if _beside_wall[idx] == 0 and _dist[idx] != UNREACHED:
+		return world_pos
+	var spot: Vector2 = _nearest_open(idx, world_pos, CLEAR_SEARCH_CELLS, true)
+	return world_pos if is_nan(spot.x) else spot
+
+
 func get_distance_cells(world_pos: Vector2) -> int:
 	## BFS distance to the player in nav cells; -1 = unreachable or inactive.
 	if not _active:
@@ -391,35 +406,32 @@ func get_flow_direction(world_pos: Vector2) -> Vector2:
 	return esc if esc != Vector2.ZERO else fallback
 
 
-## Route enemies a cell away from walls wherever there is room to. The shortest path runs right
-## along them, and a body is wider than a cell: one whose centre clears the corner of a doorway
-## catches on it with its edge, stands there for good, and everybody behind it queues up. Call after
-## finalize(); room maps do.
-func keep_off_walls() -> void:
+## The shortest path runs right along the walls, and a body is wider than a cell: one whose centre clears
+## the corner of a doorway catches on it with its edge, stands there for good, and everybody behind it
+## queues up. So paths stay a cell off walls wherever they can.
+func _mark_beside_walls() -> void:
 	_beside_wall.resize(_total)
 	_beside_wall.fill(0)
 	for idx: int in _total:
-		if _solid[idx] == 0:
-			continue
 		var x: int = idx % _cols
 		var y: int = int(idx / float(_cols))
+		if x == 0 or y == 0 or x == _cols - 1 or y == _rows - 1:
+			_beside_wall[idx] = 1  ## the level ends here
+		if _solid[idx] == 0:
+			continue
 		for ny: int in range(maxi(y - 1, 0), mini(y + 2, _rows)):
 			for nx: int in range(maxi(x - 1, 0), mini(x + 2, _cols)):
 				_beside_wall[ny * _cols + nx] = 1
 
 
-func keeps_off_walls() -> bool:
-	return not _beside_wall.is_empty()
-
-
 func _gradient_dir(idx: int) -> Vector2:
-	## Direction = toward the lowest-distance neighbor (8-way, no corner cutting). After
-	## keep_off_walls(), a neighbor clear of the walls comes before a closer one beside them, and
-	## from beside a wall one that is clear and no further is worth a step too.
+	## Direction = toward the lowest-distance neighbor (8-way, no corner cutting). A neighbor clear
+	## of the walls comes before a closer one beside them. It may be no closer than this cell when
+	## this cell is beside a wall, or when it leads on to a clear one that is: one step aside to get
+	## round the corner of a doorway instead of into it.
 	var x: int = idx % _cols
 	var y: int = int(idx / float(_cols))
-	var keep_off: bool = keeps_off_walls()
-	var beside: bool = keep_off and _beside_wall[idx] == 1
+	var beside: bool = _beside_wall[idx] == 1
 	var best_clear: bool = false
 	var best_d: int = _dist[idx]
 	var best_dx: int = 0
@@ -444,10 +456,11 @@ func _gradient_dir(idx: int) -> Vector2:
 			var nd: int = _dist[nidx]
 			if nd == UNREACHED:
 				continue
-			var clear: bool = keep_off and _beside_wall[nidx] == 0
+			var clear: bool = _beside_wall[nidx] == 0
 			var better: bool = nd < best_d
 			if clear != best_clear:
-				better = clear and (nd < _dist[idx] or (beside and nd == _dist[idx]))
+				better = clear and (nd < _dist[idx]
+						or (nd == _dist[idx] and (beside or _leads_on(nx, ny, nd))))
 			if better:
 				best_clear = clear
 				best_d = nd
@@ -458,13 +471,32 @@ func _gradient_dir(idx: int) -> Vector2:
 	return Vector2(float(best_dx), float(best_dy)).normalized()
 
 
+## Is there a cell next to this one that is clear of the walls and closer to the player than `d`?
+func _leads_on(x: int, y: int, d: int) -> bool:
+	for ny: int in range(maxi(y - 1, 0), mini(y + 2, _rows)):
+		for nx: int in range(maxi(x - 1, 0), mini(x + 2, _cols)):
+			var nidx: int = ny * _cols + nx
+			if _beside_wall[nidx] == 0 and _dist[nidx] != UNREACHED and _dist[nidx] < d:
+				return true
+	return false
+
+
 func _escape_dir(idx: int, world_pos: Vector2) -> Vector2:
-	## From a solid/disconnected cell, head for the nearest open reachable cell.
+	## From a solid/disconnected cell, head for the nearest open reachable cell. Nearest to the body,
+	## not to the player: a cell can be solid for a 2px cliff edge with a body standing in front of
+	## it, and the way out is the side it came from, not across the edge.
+	var out: Vector2 = _nearest_open(idx, world_pos, 4, false)
+	return Vector2.ZERO if is_nan(out.x) else (out - world_pos).normalized()
+
+
+## Center of the nearest reachable cell within `rings` cells of `idx`, not counting `idx` itself;
+## with `clear`, one that has no wall next to it. NAN when there is none.
+func _nearest_open(idx: int, world_pos: Vector2, rings: int, clear: bool) -> Vector2:
 	var x: int = idx % _cols
 	var y: int = int(idx / float(_cols))
-	var best_d: int = 2147483647
-	var best_idx: int = -1
-	for ring in range(1, 5):
+	var best := Vector2(NAN, NAN)
+	var best_d: float = INF
+	for ring in range(1, rings + 1):
 		for dy in range(-ring, ring + 1):
 			var ny: int = y + dy
 			if ny < 0 or ny >= _rows:
@@ -476,17 +508,16 @@ func _escape_dir(idx: int, world_pos: Vector2) -> Vector2:
 				if nx < 0 or nx >= _cols:
 					continue
 				var nidx: int = ny * _cols + nx
-				if _solid[nidx] == 0 and _dist[nidx] != UNREACHED and _dist[nidx] < best_d:
-					best_d = _dist[nidx]
-					best_idx = nidx
-		if best_idx >= 0:
+				if _solid[nidx] == 1 or _dist[nidx] == UNREACHED or (clear and _beside_wall[nidx] == 1):
+					continue
+				var center := _origin + Vector2((float(nx) + 0.5) * NAV_CELL, (float(ny) + 0.5) * NAV_CELL)
+				var d: float = center.distance_squared_to(world_pos)
+				if d < best_d:
+					best_d = d
+					best = center
+		if best_d < INF:
 			break
-	if best_idx < 0:
-		return Vector2.ZERO
-	var bx: int = best_idx % _cols
-	var by: int = int(best_idx / float(_cols))
-	var center := _origin + Vector2((float(bx) + 0.5) * NAV_CELL, (float(by) + 0.5) * NAV_CELL)
-	return (center - world_pos).normalized()
+	return best
 
 
 func _cell_index(world_pos: Vector2) -> int:

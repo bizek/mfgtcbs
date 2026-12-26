@@ -690,9 +690,9 @@ static func _difficulty_fields() -> Array[BalanceField]:
 			.described("How much difficulty gains per ramp period.")
 			.applied(BalanceField.Apply.LIVE))
 	out.append(BalanceField.make(BalanceOverrides.difficulty_path("max_enemies"),
-			"Enemy Cap", 90.0, "SPAWNING", BalanceField.Kind.INT)
+			"Enemy Cap", float(EnemySpawnManager.MAX_ENEMIES), "SPAWNING", BalanceField.Kind.INT)
 			.ranged(5.0, 400.0, 5.0)
-			.described("Hard cap on live enemies. Bosses bypass it.")
+			.described("Most enemies alive at once in the open; a level plays with its own share of it (crowd_scale in LevelData). Bosses bypass it.")
 			.applied(BalanceField.Apply.LIVE))
 	## PHASE_DMG_MULT is intentionally absent: nothing reads it (enemy damage does not
 	## scale per phase today). A tuner for a dead constant is a control that silently

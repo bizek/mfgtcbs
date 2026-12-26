@@ -46,6 +46,11 @@ const LEVELS: Dictionary = {
 		## path that could name them. A biome's blocks belong beside its waves.
 		"blocks": {
 			"count": 10,                                  ## Entry + 8 inner + Portal
+			## Share of the enemy cap (EnemySpawnManager.MAX_ENEMIES) this level plays with. Everybody
+			## alive reaches the player, so this is how big the crowd gets. The shares were measured
+			## over full descents (2026-12-23) to bring as many near the player as a cap of 90 did when
+			## 15 to 30 percent of them hung on corners.
+			"crowd_scale": 0.7,
 			"entry": "Block_Caves_00_Entry",              ## fixed bookends, never shuffled
 			"portal": "Block_Caves_09_Portal",
 			"merchant": "Block_Caves_05_Merchant",        ## placed at merchant_depth
@@ -112,6 +117,7 @@ const LEVELS: Dictionary = {
 		## this biome via the block compiler (blocks/crypt/*.block).
 		"blocks": {
 			"count": 10,                                  ## Entry + 8 inner + Portal
+			"crowd_scale": 0.5,
 			"entry": "Block_Crypt_00_Entry",              ## fixed bookends, never shuffled
 			"portal": "Block_Crypt_12_Portal",
 			"merchant": "Block_Crypt_11_Merchant",
@@ -135,9 +141,8 @@ const LEVELS: Dictionary = {
 		## it on the launch pad next to the stack, so the two can be played against each other.
 		"room_map": {
 			"level": "Map_Crypt_01",
-			## Share of the usual enemy cap, set so that as many are on screen as on the stack (23
-			## against 24, measured at the same walking pace). It is this low because on the map
-			## everybody arrives; on the stack nearly half of the living are stuck at a corner.
+			## Lower than the stack's, because rooms put everybody close: this brings as many near the
+			## player as the stack does (13 against 12, over a full descent).
 			"crowd_scale": 0.35,
 		},
 		"scene_map": {
@@ -190,6 +195,7 @@ const LEVELS: Dictionary = {
 		## (blocks/nmrealm/*.block), the same gap the Crypt set had.
 		"blocks": {
 			"count": 10,                                  ## Entry + 8 inner + Portal
+			"crowd_scale": 0.5,
 			"entry": "Block_NMRealm_00_Entry",            ## fixed bookends, never shuffled
 			"portal": "Block_NMRealm_11_Portal",
 			"merchant": "Block_NMRealm_10_Merchant",
@@ -264,6 +270,7 @@ const LEVELS: Dictionary = {
 		## block, and was regenerated.
 		"blocks": {
 			"count": 10,                                  ## Entry + 8 inner + Portal
+			"crowd_scale": 0.5,
 			"entry": "Block_Warp_00_Entry",               ## fixed bookends, never shuffled
 			"portal": "Block_Warp_11_Portal",
 			"merchant": "Block_Warp_10_Merchant",
@@ -350,8 +357,8 @@ static func get_final_boss_id(level_id: int) -> String:
 	return get_level(level_id).get("final_boss_id", "heart_of_the_deep")
 
 
-## Descent block config for a level: count, entry/portal/merchant bookends and the shuffled
-## inner pool. Empty for a biome whose blocks are not authored yet — callers must check
+## Descent block config for a level: count, crowd_scale, entry/portal/merchant bookends and the
+## shuffled inner pool. Empty for a biome whose blocks are not authored yet — callers must check
 ## has_blocks() first, because building a descent from an empty pool produces a stack of
 ## bookends with nothing between them rather than an error.
 static func get_blocks(level_id: int) -> Dictionary:

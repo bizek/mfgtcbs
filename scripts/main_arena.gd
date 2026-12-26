@@ -536,6 +536,7 @@ func _setup_ldtk_descent() -> void:
 
 		_block_manager = BlockManager.new()
 		_block_manager.name = "BlockManager"
+		_block_manager.crowd_scale = float(cfg.get("crowd_scale", 1.0))
 		add_child(_block_manager)
 
 		result = await _block_manager.build_descent(

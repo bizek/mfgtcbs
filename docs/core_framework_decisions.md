@@ -13,7 +13,7 @@
 > | Enemy phase scaling | ✅ live (HP/DMG/SPAWN multipliers match) |
 > | Instability tiers & bonuses | ✅ live (`LootTables.INSTABILITY_TIERS`) |
 > | Instability per loot item | ✅ live (`LootTables.RARITY_INSTABILITY`) |
-> | Enemy cap | ✅ live (90) |
+> | Enemy cap | ✅ live (90 in the open; a level plays with a share of it) |
 > | Loot drop rates | ✅ live (bumped 2026-07-19) |
 > | Rarity weights per phase | ✅ live (`LootTables.PHASE_RARITY_WEIGHTS`) |
 > | Spawn rates (per-minute table) | ⚠️ design intent — spawn loop is formula-driven, not rate-driven |
@@ -274,9 +274,10 @@ at 31 (Unsettled) by passive.
 | Phase 4 | 35 | 20 | 6 | 5 | 4 |
 | Phase 5 | 40 | 25 | 8 | 8 | 8 |
 
-**Active enemies on screen cap: 90** (`EnemySpawnManager.max_enemies`, verified 2026-07-21 — the
-150 figure recorded here previously was a design target, never the shipped value). New spawns queue
-if the cap is reached. This prevents both performance issues and visual noise overload.
+**Active enemies cap: 90** (`EnemySpawnManager.MAX_ENEMIES`; the 150 figure recorded here previously
+was a design target, never the shipped value). Each level plays with its share of it (`crowd_scale` in
+`LevelData`, since 2026-12-23): Cave 63, the other three descents 45, the Catacombs room map 31. A wave
+that finds the level full brings nobody. This prevents both performance issues and visual noise overload.
 
 > The per-minute table above is a design-era estimate and has **not** been reconciled against
 > `EnemySpawnManager`'s actual spawn loop, which derives counts from `enemies_per_spawn × difficulty ×

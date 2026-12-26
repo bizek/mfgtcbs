@@ -369,8 +369,8 @@ func _physics_process(delta: float) -> void:
 			velocity = _ff_chase_dir() * eff_speed + knockback_velocity
 	velocity += _separation_push(speed_mult)
 
-	move_and_slide()
 	_let_go_when_wedged(delta)
+	move_and_slide()
 	knockback_velocity = knockback_velocity.move_toward(Vector2.ZERO, 800.0 * delta)
 
 	# Flee bounds despawn (carrier)
@@ -874,16 +874,11 @@ func _nearest_other_enemy() -> Node2D:
 func _ff_chase_dir() -> Vector2:
 	## Flow-field direction toward the player. Falls back to straight-line when field is
 	## inactive (open arena) or this cell is disconnected from the player.
-	## Look-ahead: sample 8px ahead of current velocity so the enemy starts turning
-	## before physically reaching a corner, preventing wall-clip hang-ups. Not on a field that
-	## keeps off walls: there is no corner to reach, and answering for a cell the enemy is not in
-	## can have two neighboring cells send it back and forth between them.
+	## Asked for the cell the enemy is IN: answering for one ahead of it can have two neighboring
+	## cells send it back and forth between them.
 	var ff = combat_manager.get("flow_field") if combat_manager else null
 	if ff:
-		var sample_pos: Vector2 = global_position
-		if velocity.length_squared() > 25.0 and not ff.keeps_off_walls():
-			sample_pos += velocity.normalized() * 8.0
-		var dir: Vector2 = ff.get_flow_direction(sample_pos)
+		var dir: Vector2 = ff.get_flow_direction(global_position)
 		if dir != Vector2.ZERO:
 			return dir
 	return (player_ref.global_position - global_position).normalized()
@@ -918,14 +913,17 @@ func _ff_flee_dir() -> Vector2:
 
 ## Enemies are solid to each other. Pressed together in a doorway they end up overlapping by a pixel
 ## or so, and the engine refuses every move to a body that starts out overlapping, even along the side
-## that is free: the leader freezes against the door post and everybody behind it stands there for good.
+## that is free: the leader is stuck against the door post and everybody behind it stands there for good.
 ## One that is held like that ignores the other enemies for a moment and walks clear.
 const WEDGED_AFTER: float = 0.3        ## seconds of walking and getting nowhere
 const LET_GO_FOR: float = 0.4          ## seconds it then passes through other enemies
 const WEDGED_MIN_WALK: float = 120.0   ## px from the player on foot; any closer, the ring round them is meant to hold
-var _wedged: float = 0.0               ## counts up while held, then from -LET_GO_FOR back to 0
+var _wedged: float = 0.0               ## counts up to WEDGED_AFTER, then from -LET_GO_FOR back to 0
+var _wedged_from: Vector2 = Vector2.ZERO   ## where it was when the count started
+var _wedged_walk: float = 0.0              ## px it meant to walk since then
 
 
+## Called with this frame's velocity set, before the move.
 func _let_go_when_wedged(delta: float) -> void:
 	if _wedged < 0.0:
 		_wedged = minf(_wedged + delta, 0.0)
@@ -933,16 +931,21 @@ func _let_go_when_wedged(delta: float) -> void:
 			set_collision_mask_value(2, true)
 		return
 	var ff: FlowField = combat_manager.flow_field if combat_manager else null
-	if ff == null or not ff.keeps_off_walls() or not get_collision_mask_value(2):
+	if ff == null or not ff.is_active() or not get_collision_mask_value(2):
 		return
-	var held: bool = get_position_delta().length() < velocity.length() * delta * 0.2
-	if not held or ff.get_distance_cells(global_position) * FlowField.NAV_CELL < WEDGED_MIN_WALK:
-		_wedged = 0.0
-		return
-	_wedged += delta
 	if _wedged >= WEDGED_AFTER:
-		_wedged = -LET_GO_FOR
-		set_collision_mask_value(2, false)
+		## Pressed bodies get jostled to and fro at half their speed, so what counts is how far it came.
+		var held: bool = global_position.distance_to(_wedged_from) < _wedged_walk * 0.2
+		_wedged = 0.0
+		if held and ff.get_distance_cells(global_position) * FlowField.NAV_CELL >= WEDGED_MIN_WALK:
+			_wedged = -LET_GO_FOR
+			set_collision_mask_value(2, false)
+			return
+	if _wedged == 0.0:
+		_wedged_from = global_position
+		_wedged_walk = 0.0
+	_wedged += delta
+	_wedged_walk += velocity.length() * delta
 
 
 func _separation_push(speed_mult: float) -> Vector2:
