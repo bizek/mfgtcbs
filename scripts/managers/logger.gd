@@ -32,8 +32,10 @@ func _ready() -> void:
 		if dir:
 			dir.remove(MARKER_PATH.get_file())
 
-	# Write current session marker
-	_write_session_marker()
+	# Write current session marker. Not in editor runs: the editor's Stop button kills the game,
+	# which looks just like a crash.
+	if not OS.has_feature("editor"):
+		_write_session_marker()
 
 	# Log startup
 	var version: String = ProjectSettings.get_setting("application/config/version", "0.0.0")
@@ -42,8 +44,10 @@ func _ready() -> void:
 		scene = get_tree().current_scene.name
 	_log_entry("INFO", "Session started v%s (scene: %s)" % [version, scene])
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and not _SimMode.active():
+## Every normal way out comes through here, the Quit button as well as closing the window. A crash
+## does not.
+func _exit_tree() -> void:
+	if _session_open_marker_written:
 		_clear_session_marker()
 
 func _log_entry(level: String, message: String) -> void:
