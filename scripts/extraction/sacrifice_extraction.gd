@@ -190,6 +190,7 @@ func _build_panel() -> Control:
 	var scroll := ScrollContainer.new()
 	scroll.position = Vector2(6.0, LIST_Y)
 	scroll.size = Vector2(PANEL_W - 12.0, LIST_H)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.process_mode = Node.PROCESS_MODE_ALWAYS
 	panel.add_child(scroll)
 

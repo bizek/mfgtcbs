@@ -135,6 +135,10 @@ const DISABLED: Color  = Color(0.45, 0.40, 0.35)
 ## impossible rather than something to remember.
 const FONT_SIZE: int = 16
 
+## ── Scroll bars ───────────────────────────────────────────────────────────────
+const SCROLL_W: int = 6    ## room a bar takes from its list, the gap included
+const SCROLL_GAP: int = 2  ## the part of it left empty, between the rows and the bar
+
 var _sheet: Texture2D = null
 
 
@@ -459,27 +463,33 @@ func _build_scrollbars(theme: Theme) -> void:
 	## The pack has no scrollbar art, so these are in-palette flats. They exist
 	## because results screens and hub panels scroll, and Godot's default light
 	## grey bar is the loudest thing on an otherwise dark screen.
+	##
+	## A bar is exactly as wide as the side margins of its "scroll" style. Without
+	## them it is 0 px wide: every list in the game scrolled without showing it
+	## until 2026-12-23. BONE_DIM because BROWN is the colour of the dimmest text
+	## and is easily missed; the faint track shows how much of the list is left.
 	for t in ["VScrollBar", "HScrollBar"]:
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.35)
-		bg.set_corner_radius_all(2)
-		bg.anti_aliasing = false   ## rounded StyleBoxFlats default to AA, which feathers a sub-pixel fringe on every edge — off-grid in a 640x360 pixel UI
-		theme.set_stylebox("scroll", t, bg)
-
-		var grab := StyleBoxFlat.new()
-		grab.bg_color = BROWN
-		grab.set_corner_radius_all(2)
-		grab.anti_aliasing = false   ## rounded StyleBoxFlats default to AA, which feathers a sub-pixel fringe on every edge — off-grid in a 640x360 pixel UI
-		theme.set_stylebox("grabber", t, grab)
-
-		var grab_hi := StyleBoxFlat.new()
-		grab_hi.bg_color = BONE_DIM
-		grab_hi.set_corner_radius_all(2)
-		grab_hi.anti_aliasing = false   ## rounded StyleBoxFlats default to AA, which feathers a sub-pixel fringe on every edge — off-grid in a 640x360 pixel UI
-		theme.set_stylebox("grabber_highlight", t, grab_hi)
-		theme.set_stylebox("grabber_pressed", t, grab_hi)
+		var near: Side = SIDE_LEFT if t == "VScrollBar" else SIDE_TOP
+		var far: Side = SIDE_RIGHT if t == "VScrollBar" else SIDE_BOTTOM
+		var track := _bar_flat(Color(BROWN, 0.5), near)
+		track.set_content_margin(near, SCROLL_W * 0.5)
+		track.set_content_margin(far, SCROLL_W * 0.5)
+		theme.set_stylebox("scroll", t, track)
+		theme.set_stylebox("grabber", t, _bar_flat(BONE_DIM, near))
+		var lit := _bar_flat(BONE, near)
+		theme.set_stylebox("grabber_highlight", t, lit)
+		theme.set_stylebox("grabber_pressed", t, lit)
 
 	theme.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
+
+
+## One painted part of a scroll bar. It stops SCROLL_GAP short of the bar's near side.
+func _bar_flat(c: Color, near: Side) -> StyleBoxFlat:
+	var sb := _flat(c)
+	sb.set_corner_radius_all(2)
+	sb.anti_aliasing = false   ## rounded StyleBoxFlats default to AA, which feathers a sub-pixel fringe on every edge — off-grid in a 640x360 pixel UI
+	sb.set_expand_margin(near, -SCROLL_GAP)
+	return sb
 
 
 func _build_tabs(theme: Theme) -> void:

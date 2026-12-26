@@ -265,6 +265,12 @@ longer renders in Godot's vector font just because its script forgot to call `ad
 Scrollbars are in-palette `StyleBoxFlat`, not art: the pack has no scrollbar sheet, and Godot's
 default light-grey bar was the loudest thing on an otherwise dark screen.
 
+A bar is as wide as the content margins of its `scroll` style. The style had none, so every bar was
+0 px wide and no list showed one until 2026-12-23. A bar now takes 6 px, 2 of them the gap to the
+rows (`SCROLL_W` and `SCROLL_GAP` in the builder). Don't give the bar of a single screen a
+`custom_minimum_size`: that draws it on top of the rows. Where rows must keep their width, keep
+the room free with `SCROLL_MODE_RESERVE` (Armory) or put the bar in the panel's margin (passive tree).
+
 **Retiring the hand-styled overrides — first pass done 2026-08-07.** Override calls across
 `scripts/` went **711 → 539**, and `add_theme_font_override` is now at **zero**: every one of the
 118 call sites passed `m5x7`, which is exactly what `Theme.default_font` supplies. Also gone: every

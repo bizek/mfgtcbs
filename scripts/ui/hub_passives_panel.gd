@@ -165,11 +165,17 @@ func _build_scaffold() -> void:
 	root_vbox.add_child(rule)
 
 	## ── ScrollContainer fills the rest (vertical scroll only — tree overflows)
+	## Its bar goes into the panel's right margin, because the cards have no width to give away:
+	## "REQ 4 MIGHT / ARCANA" fits to the pixel.
+	var scroll_box := MarginContainer.new()
+	scroll_box.mouse_filter        = Control.MOUSE_FILTER_IGNORE
+	scroll_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(scroll_box)
+
 	_scroll = ScrollContainer.new()
-	_scroll.size_flags_horizontal  = Control.SIZE_EXPAND_FILL
-	_scroll.size_flags_vertical    = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root_vbox.add_child(_scroll)
+	scroll_box.add_child(_scroll)
+	scroll_box.add_theme_constant_override("margin_right", -int(_scroll.get_v_scroll_bar().get_minimum_size().x))
 
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
