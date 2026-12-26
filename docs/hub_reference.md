@@ -12,7 +12,7 @@ Esc (Start on a controller) with no panel open leads to the main menu: settings,
 Select starting weapons, weapon mods, and trinkets for the next run. Trinkets live in one stash that all characters share (`data/trinkets.gd`): each character wears two, a worn one leaves the stash, and swapping or removing it puts it back. Each character also has three slots for mods of their own class (`data/class_mods.gd`), which work the same way: a worn mod leaves the collection, a swap puts the old one back. This is the primary loadout screen — the combination of weapon + mods defines run identity. Script: `hub_armory_panel.gd`.
 
 ### Research Terminal
-Spend resources to activate Blueprints, permanently adding new weapons or mods to the run drop pool. Once activated, the item will appear in future drops. Blueprint cost is medium; worthwhile when a weapon or mod suits a planned build direction. Script: `hub_research_panel.gd`.
+Spend VAULT on weapon blueprints. A bought weapon can be equipped in the Armory and turns up in the level-up weapon cache. Only weapons with a `blueprint_cost` are for sale: four old universal ones. The blue and purple class gear is listed as well, marked FOUND IN RUNS. Script: `hub_research_panel.gd`.
 
 ### Roster
 View and unlock characters. The Drifter is the starting character; others are purchased with resources. Each character has a unique starting weapon, a passive ability, and adjusted base stats. No forced unlock order — the player saves toward whichever character interests them. Script: `hub_roster_panel.gd`.
@@ -23,14 +23,13 @@ Purchase permanent hub upgrades:
 | Upgrade | Effect |
 |---------|--------|
 | Insurance License | Unlocks the ability to insure one item per run (saved on death). |
-| Armory Expansion I | +1 starting weapon slot (start with 2 weapons). |
-| Armory Expansion II | +1 starting weapon slot (start with 3 weapons). |
-| Artifact Chamber I | Unlock 2nd artifact equipment slot. |
-| Artifact Chamber II | Unlock 3rd artifact equipment slot. |
+| Armory Expansion I / II | A 2nd / 3rd weapon slot in the Armory. **Does nothing in a run yet:** `player.gd` only takes slot 1 along, and no key switches weapons. |
+| Channel Accelerator I / II / III | The exit portal takes 3.25 / 2.5 / 2 seconds instead of 4. |
+| Artifact Chamber | A 3rd trinket slot. Planned: the slot works (`TRINKET_SLOT_UPGRADE`), but nobody sells it. |
 | Reroll Capacity I | +1 level-up reroll per run (2→3). |
 | Reroll Capacity II | +1 level-up reroll per run (3→4). |
-| Extraction Intel I | Extraction points visible on minimap from further away. |
-| Extraction Intel II | Preview which extraction types appear in the next run. |
+| Extraction Intel I | Shows where the timed exit is going to open. **Flat arena only**, so it does nothing in a descent. |
+| Extraction Intel II | Preview which extraction types appear in the next run. Planned, not for sale. |
 
 Script: `hub_workshop_panel.gd`.
 

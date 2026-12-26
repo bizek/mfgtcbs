@@ -125,7 +125,7 @@ func _refresh_cards() -> void:
 	_res_label.text = "VAULT: %d" % _pm.resources
 
 	for weapon_id: String in WeaponData.ALL:
-		var wdata: Dictionary = WeaponData.ALL[weapon_id]
+		var wdata: Dictionary = WeaponData.tuned(weapon_id)
 		if wdata.get("unlock_id", "").is_empty():
 			continue
 		_build_weapon_card(weapon_id, wdata)
@@ -139,8 +139,9 @@ func _build_weapon_card(weapon_id: String, wdata: Dictionary) -> void:
 	var display:  String = wdata.get("display_name", weapon_id)
 	var desc:     String = wdata.get("description", "")
 	var behavior: String = wdata.get("behavior", "")
+	var for_sale:   bool = cost > 0   ## blue and purple class gear has no blueprint, it only drops in runs
 	var owned:      bool = weapon_id in _pm.unlocked_weapons
-	var can_afford: bool = (not owned) and (_pm.resources >= cost)
+	var can_afford: bool = for_sale and (not owned) and (_pm.resources >= cost)
 
 	var strip_col: Color = C_GREEN_HI if owned else (C_AMBER_HI if can_afford else C_BORDER)
 
@@ -222,7 +223,7 @@ func _build_weapon_card(weapon_id: String, wdata: Dictionary) -> void:
 	var cost_lbl := Label.new()
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	cost_lbl.add_theme_font_size_override("font_size", FS_XS)
-	if owned:
+	if owned or not for_sale:
 		cost_lbl.text = ""
 	else:
 		cost_lbl.text = "%d VAULT" % cost
@@ -239,6 +240,10 @@ func _build_weapon_card(weapon_id: String, wdata: Dictionary) -> void:
 		btn.text     = "OWNED"
 		btn.disabled = true
 		btn.add_theme_color_override("font_color", C_GREEN_HI)
+		_style_btn_flat(btn, Color(0, 0, 0, 0), Color(0, 0, 0, 0))
+	elif not for_sale:
+		btn.text     = "FOUND IN RUNS"
+		btn.disabled = true
 		_style_btn_flat(btn, Color(0, 0, 0, 0), Color(0, 0, 0, 0))
 	elif can_afford:
 		btn.text     = "BUY"

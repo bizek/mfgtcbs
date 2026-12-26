@@ -645,7 +645,7 @@ func add_weapon(weapon_id: String) -> void:
 func purchase_weapon_blueprint(weapon_id: String) -> bool:
 	if weapon_id in unlocked_weapons:
 		return false
-	var weapon_data: Dictionary = WeaponData.ALL.get(weapon_id, {})
+	var weapon_data: Dictionary = WeaponData.tuned(weapon_id)
 	if weapon_data.get("unlock_id", "").is_empty():
 		return false  ## Starter / character-exclusive — not blueprint-purchasable
 	var cost: int = weapon_data.get("blueprint_cost", 0)

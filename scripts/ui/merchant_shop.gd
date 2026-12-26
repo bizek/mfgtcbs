@@ -57,8 +57,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _generate_offers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 
-	## 2 random weapons (exclude already-collected)
-	var weapon_ids: Array = WeaponData.ALL.keys()
+	## 2 random weapons the player has neither at home nor in the bag: a second one is worth nothing
+	var weapon_ids: Array = WeaponData.ALL.keys().filter(func(id: String) -> bool:
+		return not ProgressionManager.is_weapon_available(id) and id not in GameManager.collected_weapons)
 	weapon_ids.shuffle()
 	var weapons_added: int = 0
 	for wid: String in weapon_ids:
@@ -281,9 +282,8 @@ func _on_buy(offer: Dictionary, row: HBoxContainer, btn: Button) -> void:
 			if not GameManager.collected_weapons.has(wid):
 				GameManager.collected_weapons.append(wid)
 		"mod":
-			var mid: String = str(offer.get("id", ""))
-			if not GameManager.collected_mods.has(mid):
-				GameManager.collected_mods.append(mid)
+			## A second copy counts, as it does when picked up
+			GameManager.collected_mods.append(str(offer.get("id", "")))
 		"keystone":
 			GameManager.pickup_keystone()
 		"town_portal":

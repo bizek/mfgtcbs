@@ -351,7 +351,10 @@ Beyond base roles, these behavioral variants appear at specific phase thresholds
 |---|---|---|---|
 | **Gateway** (`GatewayExtraction`) | every phase-clock extraction window | **none** — touch it | `1.0x` |
 | **Gateway (earned)** | the descent miniboss dies at 50% depth; **persists** past the window | none | `1.7x` |
-| **Portal** (`LdtkExitZone`) | bottom of the block stack, unlocked by the descent boss | 4 s | `3.0x` |
+| **Portal** (`LdtkExitZone`) | bottom of the block stack, unlocked by the descent boss | 4 s, down to 2 s with the Channel Accelerator (`ProgressionManager.get_channel_duration()`) | `3.0x` |
+
+Once started, the portal's countdown goes on even if the player steps out of the circle. A hit of more
+than 10 damage starts it over (`player.gd`).
 
 The gateway opens at the far side of the player's current block (capped to `MainArena.GATEWAY_MAX_DASH`
 so it can't land off-screen — a block is 648px wide and the viewport is 640), a keeper NPC steps
@@ -365,7 +368,7 @@ provisional and meant to be tuned against real survival rates.
 
 ### Timed Extraction *(flat arena only)*
 
-The baseline option — appears at the end of each phase. A 10-second warning plays, then a portal materializes at the designated arena location and remains active for 18 seconds before the next phase begins. Activation requires a 4-second channel; taking damage during the channel does not interrupt it, but the player must survive.
+The baseline option — appears at the end of each phase. A 10-second warning plays, then a portal materializes at the designated arena location and remains active for 18 seconds before the next phase begins. Activation requires a 4-second channel; a hit of more than 10 damage interrupts it, as on every exit that channels.
 
 ### Guarded Extraction
 
