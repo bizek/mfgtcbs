@@ -711,6 +711,7 @@ const TAUNT_HOLD_THRESHOLD: float = 0.20   ## hold RMB this long (from neutral) 
 
 func _ready() -> void:
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	set_collision_mask_value(7, true)   ## walls: never switched off (see _set_dash_phasing)
 	add_to_group("player")
 	_setup_components()
 	_load_character_stats()
@@ -4934,7 +4935,7 @@ func _set_dash_phasing(phasing: bool) -> void:
 	## damage; without this the player's body still collides INTO enemies (mask bit 2) and
 	## enemies collide INTO the player (player layer bit 1), so a dash bumps to a halt on
 	## the first body. Toggling both bits lets the dash slip through the crowd.
-	## Walls are NOT on these bits, so phasing never lets the player clip through walls.
+	## Walls still stop the dash: they have a bit of their own (LdtkLoader.WALL_COLLISION_LAYER).
 	set_collision_mask_value(2, not phasing)   ## stop colliding into enemies (layer 2)
 	set_collision_layer_value(1, not phasing)  ## stop enemies colliding into us (player layer 1)
 

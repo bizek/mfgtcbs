@@ -67,9 +67,9 @@ Every biome's primary IntGrid layer (named `Collision`) uses these values exactl
 
 | Value | Identifier | Color | Meaning |
 |---|---|---|---|
-| `0` | *(empty)* | — | **Solid wall** — unpainted cells are treated as solid cave wall by the importer. Spawns StaticBody2D on collision layer 3. Paint `Floor` over any cell you want the player to walk on. |
+| `0` | *(empty)* | — | **Solid wall** — unpainted cells are treated as solid cave wall by the importer. Spawns a StaticBody2D on the wall layers (`LdtkLoader.WALL_COLLISION_LAYER`: 1, 2 and 7). Paint `Floor` over any cell you want the player to walk on. |
 | `1` | `Floor` | `#3A6B3A` | Walkable. No collider spawned. |
-| `2` | `Wall` | `#3F2A1A` | Explicit solid wall. Also spawns StaticBody2D on collision layer 3. Use when you need a wall inside a floor-painted area. |
+| `2` | `Wall` | `#3F2A1A` | Explicit solid wall. Also spawns a StaticBody2D on the wall layers. Use when you need a wall inside a floor-painted area. |
 | `3` | `Pit` | `#1A1A2A` | Visual void. No collider (future: enemies pathfind around it). |
 | `4` | `LowCover` | `#7A5A3A` | Solid for enemies, walkable for player projectiles (future). |
 | `5` | `SpawnBlock` | `#552255` | Walkable, but `EnemySpawnManager` won't spawn on top of it. |
@@ -89,7 +89,7 @@ polarity from `Collision`: **only painted (nonzero) cells are solid**; unpainted
 
 | Value | Identifier | Meaning |
 |---|---|---|
-| `1` | `Solid` | Spawns a `StaticBody2D` collider (collision layer 3 — blocks player + enemies). |
+| `1` | `Solid` | Spawns a `StaticBody2D` collider (the wall layers — blocks player + enemies). |
 
 > The importer (`LdtkLoader._build_paint_collision`) greedy-merges painted cells into rectangles,
 > exactly like the `Collision` wall builder. The layer renders nothing in-game. Absent on a level =

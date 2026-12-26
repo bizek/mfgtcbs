@@ -69,8 +69,10 @@ const INTGRID_PIT: int = 3
 const INTGRID_LOWCOVER: int = 4
 const INTGRID_SPAWNBLOCK: int = 5
 
-## Collision layer 3 — walls block player (layer 1) + enemies (layer 2). Matches arena_generator.gd.
-const WALL_COLLISION_LAYER: int = 3
+## Every wall in the game uses this. Bits 1 and 2 are what enemy and player bodies already collide
+## with; bit 7 ("walls") is there because a dash switches the player's enemy bit off, and with only
+## that bit to stop it the player went straight through any wall thinner than a dash.
+const WALL_COLLISION_LAYER: int = 0b1000011
 
 ## Dedicated paint-to-add collision IntGrid layer (docs/ldtk_schema.md §3). Inverse polarity from
 ## `Collision`: unpainted = nothing, any nonzero cell = solid. Lets the author brush collision over

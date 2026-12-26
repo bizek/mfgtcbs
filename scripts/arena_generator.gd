@@ -93,8 +93,7 @@ func _build_wall_collision() -> void:
 	for seg in segments:
 		var body := StaticBody2D.new()
 		body.position = seg[0]
-		## Layer 1+2 (binary 11=3): player (mask=2) and enemies (mask=1) both collide with walls
-		body.collision_layer = 3
+		body.collision_layer = LdtkLoader.WALL_COLLISION_LAYER
 		body.collision_mask = 0
 
 		var col := CollisionShape2D.new()
@@ -160,8 +159,7 @@ func _scatter_obstacles() -> void:
 func _spawn_obstacle(pos: Vector2, props_img: Image, tile_origin: Vector2i) -> void:
 	var body := StaticBody2D.new()
 	body.position = pos
-	## Layer 1+2 (binary 11=3): player (mask=2) and enemies (mask=1) both collide
-	body.collision_layer = 3
+	body.collision_layer = LdtkLoader.WALL_COLLISION_LAYER
 	body.collision_mask = 0
 
 	## Collision — square, slightly inset from visual edges

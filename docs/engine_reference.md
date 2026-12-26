@@ -678,6 +678,8 @@ In `use_descent_mode` the arena is assembled from **blocks** rather than one aut
 
 **Stack ends are capped.** Every block keeps its top and bottom seam rows open so blocks stay interchangeable, so `BlockManager._add_edge_caps()` adds a 32px wall band above the first block and below the last. Blinks (`player._blink_landing`) land only on flow-field floor connected to the player, so no teleport crosses a wall out of the level.
 
+**Walls and dashes.** Every wall body uses `LdtkLoader.WALL_COLLISION_LAYER`: layers 1 and 2, which enemy and player bodies already collide with, plus 7 ("walls"). A dash switches the player's enemy bit off to pass through enemies; layer 7 is what still stops it at a wall.
+
 **World bounds** reach combat through one seam: `CombatOrchestrator.set_world_bounds(_get_level_bounds())`, which sizes the `SpatialGrid` and the projectile pool for whichever level was built.
 
 **Spawn locality.** Zone spawns land in a ring around the camera view — off-screen, and within `EnemySpawnManager.SPAWN_REACH` of it — never anywhere in the stack. Wave enemies that fall `RECYCLE_DISTANCE` behind are moved to a fresh ring point. `SceneTransition` holds its veil until the arena's `is_scene_ready` flips.

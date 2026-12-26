@@ -200,7 +200,7 @@ func _ready() -> void:
 	for wall_name in ["WallTop", "WallBottom", "WallLeft", "WallRight"]:
 		var wall := get_node_or_null(wall_name)
 		if wall is StaticBody2D:
-			wall.collision_layer = 3
+			wall.collision_layer = LdtkLoader.WALL_COLLISION_LAYER
 			wall.collision_mask = 0
 
 	# Level setup — LDtk descent, LDtk single-level, or procedural

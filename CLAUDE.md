@@ -205,7 +205,7 @@ All content follows the data factory pattern: `static func create() -> Resource`
 - GDScript, typed variables: `var speed: float = 200.0`
 - Godot 4.6.1-stable, Compatibility renderer (editor build; `project.godot config/features` carries the coarser "4.6" feature tag)
 - 640x360 viewport, 3x integer scaling to 1920x1080
-- Collision layers (source of truth: `project.godot [layer_names]`): 1=player, 2=enemies, 3=player_projectiles, 4=enemy_projectiles, 5=pickups, 6=extraction. There is no named "walls" layer — level collision is built by `LdtkLoader` on the default layer.
+- Collision layers (source of truth: `project.godot [layer_names]`): 1=player, 2=enemies, 3=player_projectiles, 4=enemy_projectiles, 5=pickups, 6=extraction, 7=walls. Every wall sits on 1, 2 AND 7 (`LdtkLoader.WALL_COLLISION_LAYER` — use the constant for a new wall body, never a literal): 1 and 2 are the bits enemy and player bodies already collide with, and 7 is what still stops a dash, which switches the player's enemy bit off.
 - Signals for inter-system communication, autoloads for managers
 - Entity scenes: CharacterBody2D for player/enemies, Area2D for pickups/projectiles
 - File organization: `scripts/systems/`, `scripts/components/`, `scripts/entities/`, `scripts/managers/`, `scripts/ui/`, `data/resources/`, `data/factories/`

@@ -204,6 +204,7 @@ town_portal={
 2d_physics/layer_4="enemy_projectiles"
 2d_physics/layer_5="pickups"
 2d_physics/layer_6="extraction"
+2d_physics/layer_7="walls"
 
 [physics]
 

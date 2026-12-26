@@ -17,7 +17,7 @@ signal boss_should_spawn(boss_id: String, spawn_pos: Vector2)
 signal exit_should_unlock
 
 ## Collision layer 3 — walls block player (layer 1) and enemies (layer 2).
-const WALL_COLLISION_LAYER: int = 3
+const WALL_COLLISION_LAYER: int = LdtkLoader.WALL_COLLISION_LAYER
 ## Thickness of the seal barrier in pixels.
 const SEAL_THICKNESS: float = 16.0
 
