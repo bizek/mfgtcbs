@@ -423,15 +423,10 @@ func _migrate_v3_to_v4(data: Dictionary) -> Dictionary:
 	return data
 
 ## v4 → v5: biomes now unlock in order (`unlocked_biomes`). Before this every playable biome was
-## open and the save kept no per-biome record, so the only evidence of what an old save reached is
-## the win flag — and the win flag was set on clearing The Cave (the final-biome flag lived there),
-## so `game_cleared` / `cleared_characters` prove biome 1 was beaten and open biome 2. Anything
-## deeper a player may have wandered into cannot be recovered, and is re-earned.
+## open and the save kept no per-biome record, so an old save keeps them all: nobody loses access
+## they already had (Ben, 2026-10-08). Only a new save starts with The Cave alone.
 func _migrate_v4_to_v5(data: Dictionary) -> Dictionary:
-	var unlocked: Array = [1]
-	if bool(data.get("game_cleared", false)) or not (data.get("cleared_characters", []) as Array).is_empty():
-		unlocked.append(2)
-	data["unlocked_biomes"] = unlocked
+	data["unlocked_biomes"] = LevelData.playable_ids()
 	return data
 
 ## True if the launch pad may offer this biome.
@@ -497,6 +492,7 @@ func has_save() -> bool:
 func reset_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
+	save_newer_than_supported = false
 	resources             = 0
 	run_stats              = {}
 	unlocked_weapons       = []
