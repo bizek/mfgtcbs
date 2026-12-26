@@ -5,6 +5,7 @@ extends Area2D
 ## When collected, adds the weapon to GameManager's list for this run.
 ## On successful extraction, GameManager unlocks it in ProgressionManager.
 ## If you die, you lose it — same risk as any other extractable loot.
+## A weapon you own already is of no use a second time: it looks and pays like a large resource drop.
 
 var weapon_id: String = ""     ## weapon id, or (when is_trinket) a TrinketData id
 var rarity: String = "common"  ## Set by spawner — affects instability cost and visuals
@@ -17,9 +18,12 @@ var _collected: bool = false
 var _age: float = 0.0
 var _beam_alpha: float = 1.0
 var _tint: Color = Color.WHITE
+var _owned: bool = false       ## the player has this weapon already, so it pays haul
+var _label: Label = null
 
 const BEAM_DURATION: float = 2.5
 const MAGNET_SPEED: float = 200.0
+const HAUL_COLOR: Color = Color(1.0, 0.82, 0.08)  ## the gold of a resource drop
 
 func _ready() -> void:
 	collision_layer = 16  ## pickups (layer 5, bit 4)
@@ -42,29 +46,40 @@ func _ready() -> void:
 
 	## Floating weapon-name label above the pickup
 	_build_label()
+	_check_owned()
 
 	body_entered.connect(_on_body_entered)
+
+func _display_name() -> String:
+	var all: Dictionary = TrinketData.ALL if is_trinket else WeaponData.ALL
+	return all.get(weapon_id, {}).get("display_name", weapon_id)
+
+## Checked again while it lies here: another copy may be picked up or bought in the meantime.
+func _check_owned() -> void:
+	if _owned or is_trinket or weapon_id.is_empty() or not GameManager.owns_weapon(weapon_id):
+		return
+	_owned = true
+	_tint = HAUL_COLOR
+	_label.text = "[OWNED] " + _display_name()
+	_label.label_settings.font_color = HAUL_COLOR
 
 func _build_label() -> void:
 	if weapon_id.is_empty():
 		return
-	var display: String = ""
-	if is_trinket:
-		display = TrinketData.ALL.get(weapon_id, {}).get("display_name", weapon_id)
-	else:
-		display = WeaponData.ALL.get(weapon_id, {}).get("display_name", weapon_id)
 	var rarity_color: Color = LootTables.RARITY_COLORS.get(rarity, Color.WHITE)
 	var lbl := Label.new()
 	## Off-class cargo reads as "for THE WARDEN" so the player knows it banks elsewhere.
 	var cargo_tag: String = ""
 	if not target_char_id.is_empty():
 		cargo_tag = " > " + CharacterData.ALL.get(target_char_id, {}).get("display_name", target_char_id)
-	lbl.text = "[" + rarity.to_upper() + "] " + display + cargo_tag
 	## Self-centring: a fixed negative x offset assumes a text width, so it drifts the moment
-	## the font size or the item name changes. Width + CENTER holds at any size.
+	## the font size or the item name changes. Width + CENTER holds at any size. The text comes last:
+	## a longer one then grows to both sides instead of only to the right.
 	lbl.size = Vector2(160.0, 0.0)
 	lbl.position = Vector2(-80.0, -30.0)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	lbl.text = "[" + rarity.to_upper() + "] " + _display_name() + cargo_tag
 
 	var settings := LabelSettings.new()
 	var font = load("res://assets/fonts/m5x7.ttf")
@@ -76,9 +91,11 @@ func _build_label() -> void:
 	settings.font_color    = rarity_color
 	lbl.label_settings     = settings
 	add_child(lbl)
+	_label = lbl
 
 func _process(delta: float) -> void:
 	_age += delta
+	_check_owned()
 
 	if _age < BEAM_DURATION:
 		_beam_alpha = 1.0 - (_age / BEAM_DURATION)
@@ -95,8 +112,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	## Beam of light — tinted by rarity color, brightness scales with rarity
-	var rarity_color: Color = LootTables.RARITY_COLORS.get(rarity, _tint)
-	var rarity_idx: float = float(["common","uncommon","rare","epic","legendary"].find(rarity))
+	var rarity_color: Color = HAUL_COLOR if _owned else LootTables.RARITY_COLORS.get(rarity, _tint)
+	var rarity_idx: float = 0.0 if _owned else float(["common","uncommon","rare","epic","legendary"].find(rarity))
 	var beam_w: float = 2.0 + rarity_idx * 0.8
 	var beam_bright: float = 0.55 + rarity_idx * 0.09
 	if _beam_alpha > 0.01:
@@ -132,9 +149,13 @@ func _collect() -> void:
 	if _collected or weapon_id.is_empty():
 		return
 	_collected = true
+	var kind: String = "weapon"
 	if is_trinket:
 		GameManager.add_collected_trinket(weapon_id, rarity)
+	elif GameManager.owns_weapon(weapon_id):
+		kind = "currency"
+		GameManager.add_collected_resource(LootTables.get_resource_value(GameManager.get_effective_phase()), "large")
 	else:
 		GameManager.add_collected_weapon(weapon_id, rarity)
-	EventBus.on_pickup.emit(_target, "weapon")
+	EventBus.on_pickup.emit(_target, kind)
 	queue_free()

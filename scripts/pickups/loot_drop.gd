@@ -73,10 +73,6 @@ func _collect() -> void:
 	if _collected:
 		return
 	_collected = true
-	GameManager.add_loot(value)
-	var inst_amount: float = float(LootTables.RESOURCE_INSTABILITY.get(size, 3))
-	GameManager.add_instability(inst_amount)
-	var size_name: String = size.capitalize()
-	GameManager.run_loot_manifest.append({ "type": "resource", "name": size_name + " Resource", "value": value, "rarity": size })
+	GameManager.add_collected_resource(value, size)
 	EventBus.on_pickup.emit(_target, "currency")
 	queue_free()

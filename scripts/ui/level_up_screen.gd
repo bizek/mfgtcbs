@@ -306,7 +306,7 @@ func _build_weapon_cache(pixel_font: FontFile) -> void:
 	var display: String = wdata.get("display_name", offered)
 	var desc: String    = wdata.get("description", "")
 	var btn := Button.new()
-	btn.text = "%s\n%s\n[Cost: 30 haul - drops current weapon]" % [display, desc]
+	btn.text = "%s\n%s\n[Cost: 30 haul - replaces current weapon]" % [display, desc]
 	btn.custom_minimum_size = Vector2(210, 52)
 	btn.disabled = GameManager.loot_carried < WEAPON_SWAP_COST
 	btn.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
@@ -318,7 +318,6 @@ func _on_weapon_swap_pressed(weapon_id: String) -> void:
 		AudioManager.play_ui("sfx_ui_error")
 		return
 	AudioManager.play_ui("sfx_ui_purchase")
-	player_ref.drop_current_weapon()
 	player_ref.switch_weapon(weapon_id)
 	visible = false
 	GameManager.exit_level_up()

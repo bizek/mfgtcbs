@@ -339,6 +339,7 @@ that finds the level full brings nobody. This prevents both performance issues a
 | Rare Weapon/Mod | +12 |
 | Epic Weapon/Mod | +18 |
 | Legendary Weapon/Mod | +25 |
+| Weapon already owned | +5 (pays like a large resource drop) |
 | Blueprint | +10 |
 | Artifact | +15 |
 | Lore Fragment | +2 |
@@ -434,6 +435,12 @@ brackets the values before that date):
 | Catacombs | 15 (0) | 2,850 (1,440) | 225 s (309) |
 | Nightmare Realm | 13 (0) | 2,680 (1,440) | 238 s (309) |
 | Threshold | 11 (0) | 2,500 (1,440) | 240 s (309) |
+
+**Weapons the player owns already** (`GameManager.owns_weapon`: at home or in this run's bag) are never kept twice.
+Since 2026-12-26 they lie there in gold as "[OWNED]" and pay like a large resource drop: the resource value of the
+current depth, for 5 instability. The green weapon of every class is its starting weapon, so it always pays. That is
+2–4 of the 4–6 weapons found in a first run (+55–95 haul) and 3–5 in later ones (+75–125). Mods and trinkets are
+always kept: a spare can be worn.
 
 ### Per-Run Resource Income Estimate (~300 kills, locked extraction)
 

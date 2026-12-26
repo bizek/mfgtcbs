@@ -57,9 +57,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _generate_offers() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 
-	## 2 random weapons the player has neither at home nor in the bag: a second one is worth nothing
+	## 2 random weapons the player has neither at home nor in the bag: nobody can use a second one
 	var weapon_ids: Array = WeaponData.ALL.keys().filter(func(id: String) -> bool:
-		return not ProgressionManager.is_weapon_available(id) and id not in GameManager.collected_weapons)
+		return not GameManager.owns_weapon(id))
 	weapon_ids.shuffle()
 	var weapons_added: int = 0
 	for wid: String in weapon_ids:

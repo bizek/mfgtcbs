@@ -109,10 +109,11 @@ func _on_kill(killer, _victim) -> void:
 func _on_pickup(entity, pickup_type: String) -> void:
 	if entity != player_ref:
 		return
-	if pickup_type == "weapon":
-		_queue_cue("pickup_item", "New weapon picked up - it replaces your active one.", "corner")
-	else:
-		_queue_cue("pickup_item", "Mod picked up - slot it in at the hub for a permanent bonus.", "corner")
+	match pickup_type:
+		"weapon":
+			_queue_cue("pickup_item", "Gear picked up - escape with it to keep it.", "corner")
+		"mod":
+			_queue_cue("pickup_item", "Mod picked up - slot it in at the hub for a permanent bonus.", "corner")
 
 func _on_leveled_up(_new_level: int) -> void:
 	_queue_cue("level_up", "Level up! Pick an upgrade.", "corner")

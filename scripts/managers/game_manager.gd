@@ -568,6 +568,12 @@ func modify_instability(delta: int) -> void:
 	peak_instability = maxf(peak_instability, instability)
 	instability_changed.emit(instability)
 
+## Called when a resource drop, or a weapon that pays like one, is picked up during a run.
+func add_collected_resource(value: float, size: String) -> void:
+	add_loot(value)
+	add_instability(float(LootTables.RESOURCE_INSTABILITY.get(size, 3)))
+	run_loot_manifest.append({ "type": "resource", "name": size.capitalize() + " Resource", "value": value, "rarity": size })
+
 ## Called when a bagged mod pickup is collected during a run.
 ## Mod is at risk until extraction — lost on death, unlocked on success.
 func add_collected_mod(mod_id: String, rarity: String = "common") -> void:
@@ -577,11 +583,14 @@ func add_collected_mod(mod_id: String, rarity: String = "common") -> void:
 	var mod_name: String = str(ModApplicability.get_mod(mod_id).get("name", mod_id))
 	run_loot_manifest.append({ "type": "mod", "name": mod_name, "value": inst_cost, "rarity": rarity })
 
-## Called when the player picks up a weapon drop during a run.
+## Is this weapon at home or in this run's bag? One copy is all that is ever kept.
+func owns_weapon(weapon_id: String) -> bool:
+	return ProgressionManager.is_weapon_available(weapon_id) or weapon_id in collected_weapons
+
+## Called when the player picks up a weapon they do not own yet during a run.
 ## Weapon is at risk until extraction — lost on death, unlocked on success.
 func add_collected_weapon(weapon_id: String, rarity: String = "common") -> void:
-	if weapon_id not in collected_weapons:
-		collected_weapons.append(weapon_id)
+	collected_weapons.append(weapon_id)
 	var inst_cost: float = float(LootTables.RARITY_INSTABILITY.get(rarity, 5))
 	add_instability(inst_cost)
 	var display_name: String = WeaponData.ALL[weapon_id].get("display_name", weapon_id) if WeaponData.ALL.has(weapon_id) else weapon_id

@@ -309,7 +309,6 @@ var _berserkers_cadence_last_trigger: float = -99.0  ## monotonic seconds; ICD f
 ## Orbit orbs (Lightning Orb weapon)
 var _orbit_orbs: Array = []
 const OrbitOrbScript     := preload("res://scripts/entities/orbit_orb.gd")
-const WeaponPickupScript := preload("res://scripts/pickups/weapon_pickup.gd")
 const AimMarkerScript    := preload("res://scripts/entities/aim_marker.gd")
 const AutoAimReticleScript := preload("res://scripts/entities/auto_aim_reticle.gd")
 
@@ -1356,17 +1355,6 @@ func reload_mods() -> void:
 
 func get_active_weapon_id() -> String:
 	return _weapon_id
-
-## Spawn the currently-equipped weapon as a pickup at the player's position.
-## Called before switch_weapon so the old weapon can be re-looted.
-func drop_current_weapon() -> void:
-	if _weapon_id.is_empty():
-		return
-	var pickup: Area2D = WeaponPickupScript.new()
-	pickup.weapon_id       = _weapon_id
-	pickup.global_position = global_position
-	get_parent().add_child(pickup)
-
 
 ## Swap to a different weapon mid-run (called when a weapon upgrade is chosen at level-up).
 ## Carries over any stat upgrades already applied; mods are cleared (new weapon has none).
