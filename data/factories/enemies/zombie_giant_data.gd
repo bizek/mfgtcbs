@@ -24,7 +24,7 @@ static func create() -> EnemyDefinition:
 	def.behavior_type        = "chase"
 	def.knockback_multiplier = 0.05
 	def.sprite_scale         = Vector2(2.8, 2.8)
-	def.groups   = ["bosses"]
+	def.groups   = ["bosses", "final_boss"]
 	def.is_boss  = true
 	def.boss_bar_color = Color(0.50, 0.70, 0.30)   ## rot-green final-boss bar
 
