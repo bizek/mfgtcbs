@@ -243,6 +243,14 @@ Enemy stats scale with each wave-phase within a biome. Source: `scripts/managers
 > With 100 health, one touch can still kill from full only in phase 5 of the last two biomes and with a lot of
 > loot in the bag: the Threshold's troll from instability 71, its abomination and the Nightmare's heavy from 121.
 > The Spark, the Whisper (70 health) and the Scavenger (80) also die to one touch of that troll in a calm run.
+> From 121 the Threshold's elite raider can do it as well.
+>
+> **Who comes as an elite (since 2026-12-25):** any type in the waves, unless it hides (the stalker) or its elite
+> touch would kill the frailest character (now 70 health) from full in a calm run. Those stay normal: in phase 4
+> the Catacombs' heavy, the Threshold's abomination and flagellant; in phase 5 also the Catacombs' and the
+> Nightmare's brute, the Nightmare's heavy, and the Threshold's troll, berserker and phalanx. Until then only
+> swarmers and a list of five ids could, so no biome but the Cave had elites after phase 2. A shot that a
+> reflecting elite sends back costs at most half of that health (`ProjectileManager.RETURNED_MAX_SHARE`).
 >
 > **Kept for a hard mode:** until that date touch damage took a share of `d`, the same number, as well:
 > `× (1 + (d − 1) × 0.3)`. That was ×1.1 / 1.5 / 2.4 / 3.9 / 6.4 in phases 1–5 of an 8-minute run and more in a
@@ -309,7 +317,7 @@ that finds the level full brings nobody. This prevents both performance issues a
 | Enemy | First Appears | Spawn Method |
 |-------|--------------|-------------|
 | Mimics | Phase 2 | Replace a loot drop (1 in 20 chance for non-resource drops) |
-| Anchors | Phase 2 | Spawn at random arena positions (1-2 per phase) |
+| Anchors | not built | Spawn at random arena positions (1-2 per phase) |
 | Carriers | Phase 2 | Spawn at arena edges, attempt to cross and flee (1 per phase, 2 in Phase 4+) |
 | Stalkers | Phase 3 | Spawn invisible at arena edges (2-3 per phase, 4-5 in Phase 5) |
 | Heralds | Phase 3 | Spawn surrounded by a pack (1 per phase, 2 in Phase 4+) |

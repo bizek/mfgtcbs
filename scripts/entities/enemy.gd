@@ -138,6 +138,8 @@ func _ready() -> void:
 	if _enemy_def:
 		_apply_def_visuals()
 		_apply_def_spawn_statuses()
+	if is_elite:
+		_start_elite_glow()   ## a wave elite gets its power before it has a sprite
 
 
 func setup_from_enemy_def(def: EnemyDefinition) -> void:
@@ -1029,7 +1031,7 @@ func apply_difficulty_scaling(difficulty: float, touch_mult: float) -> void:
 func apply_elite_modifier() -> void:
 	max_hp *= 2.0
 	health.setup(max_hp)
-	contact_damage *= 1.5
+	contact_damage *= EnemySpawnManager.ELITE_TOUCH_MULT
 	xp_value *= 2.5
 	is_elite = true
 
@@ -1081,9 +1083,14 @@ func apply_elite_modifier() -> void:
 
 	if sprite:
 		sprite.modulate = _base_modulate
-		var glow_tween := create_tween().set_loops()
-		glow_tween.tween_property(sprite, "modulate", _base_modulate * 1.6, 0.45)
-		glow_tween.tween_property(sprite, "modulate", _base_modulate * 0.7, 0.45)
+		_start_elite_glow()
+
+
+## The pulse rides on self_modulate: hit flash, charm and death pop write modulate, and both show.
+func _start_elite_glow() -> void:
+	var glow := create_tween().set_loops()
+	glow.tween_property(sprite, "self_modulate", Color(1.6, 1.6, 1.6), 0.45)
+	glow.tween_property(sprite, "self_modulate", Color(0.7, 0.7, 0.7), 0.45)
 
 
 # --- Death ---

@@ -24,6 +24,9 @@ const AIMED_EXTRA_FAN: float = 6.0
 ## skimming along a wall is not eaten by it, and an arrow lands on the brick face, not at its foot.
 const WALL_DEPTH: float = 8.0
 
+## A shot that a reflecting elite sends back costs at most this share of the frailest character's health.
+const RETURNED_MAX_SHARE: float = 0.5
+
 ## World bounds for expiry. Defaults to arena ±800 x ±600 with margin.
 ## Call set_world_bounds() when entering descent mode.
 var BOUNDS_MIN_X := -850.0
@@ -511,10 +514,27 @@ func _check_hits(i: int) -> void:
 					_factions[i] = 1
 					_sources[i] = tgt
 					_hit_lists[i].clear()
+					_configs[i] = _blunted(_configs[i])
 					return
 			_on_hit(i, tgt)
 			if not _alive[i]:
 				return
+
+
+## The same shot for the way back. Its damage is meant for enemies with hundreds of health: the Spark's own
+## fireball came back for 200 against 70.
+func _blunted(config: ProjectileConfig) -> ProjectileConfig:
+	var limit: float = CharacterData.lowest_base_hp() * RETURNED_MAX_SHARE
+	var back: ProjectileConfig = config.duplicate()
+	for list: String in ["on_hit_effects", "impact_aoe_effects"]:
+		var effects: Array = []
+		for effect: Resource in config.get(list):
+			if effect is DealDamageEffect and effect.base_damage > limit:
+				effect = effect.duplicate()
+				effect.base_damage = limit
+			effects.append(effect)
+		back.set(list, effects)
+	return back
 
 
 func _on_hit(i: int, target_entity: Node2D) -> void:

@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## Wave compositions use level-specific IDs for the first three phases where theming
 ## matters most. Later phases fall through to EnemySpawnManager's generic WAVE_COMPOSITION
-## if a key has no entry in scene_map (e.g. "stalker", "anchor" are shared across levels).
+## if a key has no entry in scene_map (e.g. "stalker", "guardian" are shared across levels).
 ##
 ## New level: add an entry to LEVELS. Register its enemy IDs in EnemyRegistry and
 ## add .tscn scenes. EnemySpawnManager and MainArena read from here automatically.
@@ -29,9 +29,9 @@ const LEVELS: Dictionary = {
 			## Phase 4 — specialist pressure (stalker/guardian use base scenes)
 			{"cave_fodder": 0.10, "cave_swarmer": 0.20, "cave_raider": 0.15,
 				"cave_brute": 0.10, "stalker": 0.25, "guardian": 0.20},
-			## Phase 5 — warped variants; anchor uses base scene
-			{"cave_swarmer": 0.12, "anchor": 0.48, "warped_fodder": 0.10,
-				"warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
+			## Phase 5 — the warped arrive, on top of the cave's own heavies and specialists
+			{"cave_swarmer": 0.12, "cave_raider": 0.14, "cave_brute": 0.14, "stalker": 0.10, "guardian": 0.10,
+				"warped_fodder": 0.10, "warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
 		],
 		## Cave bosses — real Minifantasy exclusives (Ancient_Troll / Goblin_King
 		## packs) instead of the tinted Colossus/Heart stand-ins.

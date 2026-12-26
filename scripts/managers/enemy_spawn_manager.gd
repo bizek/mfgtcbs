@@ -9,11 +9,12 @@ extends Node
 ##   Phase 2  →  50% Fodder, 40% Swarmer, 6% Brute, 4% Caster
 ##   Phase 3  →  25% each: Fodder, Swarmer, Brute, Caster
 ##   Phase 4  →  13% Fodder, 27% Swarmer, 33% Stalker, 27% Guardian  (+Carrier via timer)
-##   Phase 5  →  12% Swarmer, 48% Anchor, 10% each of 4 Warped variants  (+Carrier+Herald via timers)
+##   Phase 5  →  12% Swarmer, 14% Brute, 14% Caster, 10% each of Stalker, Guardian and 4 Warped variants
+##                (+Carrier+Herald via timers)
 ##
 ## Per-phase HP/damage/spawn multipliers stack on top of time-based difficulty scaling.
-## Elite modifier: any basic enemy has a time+phase-scaling chance to spawn as an Elite
-##   (2× HP, 1.5× damage, +3 armor, gold glow tint, 2.5× XP).
+## Elite modifier: a wave enemy has a time+phase-scaling chance to spawn as an Elite (2× HP, 1.5× touch
+##   damage, +3 armor, 2.5× XP, one of seven powers and its glow). Which types may: _may_be_elite.
 
 signal enemy_spawned(enemy: Node)
 
@@ -26,12 +27,14 @@ signal enemy_spawned(enemy: Node)
 @export var stalker_scene:  PackedScene
 @export var herald_scene:   PackedScene
 @export var guardian_scene:  PackedScene
-@export var anchor_scene:    PackedScene
 
 ## ── Phase stat multipliers (index = phase_number - 1) ────────────────────────
 const PHASE_HP_MULT: Array    = [1.0, 1.5, 2.5, 4.0, 6.0]
 const PHASE_DMG_MULT: Array   = [1.0, 1.2, 1.4, 1.7, 2.0]
 const PHASE_SPAWN_MULT: Array = [1.0, 1.2, 1.5, 1.8, 2.2]
+
+## How much harder an elite's touch hits than the same enemy's without the modifier.
+const ELITE_TOUCH_MULT: float = 1.5
 
 ## ── Per-phase wave composition weights (index = phase_number - 1) ────────────
 ## Carrier and Herald have dedicated timers that supplement these weights.
@@ -47,7 +50,8 @@ const WAVE_COMPOSITION: Array = [
 	## Phase 4 — specialist-dominant; carrier timer adds ~25% threat on top
 	{"fodder": 0.13, "swarmer": 0.27, "stalker": 0.33, "guardian": 0.27},
 	## Phase 5 — boss-tier density; herald+carrier timers active; 40% warped variants
-	{"swarmer": 0.12, "anchor": 0.48, "warped_fodder": 0.10, "warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
+	{"swarmer": 0.12, "brute": 0.14, "caster": 0.14, "stalker": 0.10, "guardian": 0.10,
+		"warped_fodder": 0.10, "warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
 ]
 
 ## ── Level-specific overrides (set by configure_level) ────────────────────────
@@ -215,9 +219,23 @@ func configure_level(level_id: int) -> void:
 	if LevelData.is_configured(level_id):
 		_level_wave_composition = LevelData.get_wave_composition(level_id)
 		_level_scene_map = LevelData.get_scene_map(level_id)
+		_report_unbuilt_enemies(level_id)
 	else:
 		_level_wave_composition = []
 		_level_scene_map = {}
+
+
+## A wave id without a scene or data comes out as plain fodder, and in play nobody can tell: half of the
+## Cave's last phase was an enemy that had never been built. So say it as soon as the level loads.
+func _report_unbuilt_enemies(level_id: int) -> void:
+	for weights: Dictionary in _level_wave_composition:
+		for enemy_id: String in weights:
+			var path: String = _level_scene_map.get(enemy_id, "")
+			var has_scene: bool = ResourceLoader.exists(path) if path != "" \
+					else _get_scene_for_id(enemy_id) != null
+			if not has_scene or not _defs.has(enemy_id):
+				push_error("[EnemySpawnManager] level %d sends '%s', which has no scene or no data"
+						% [level_id, enemy_id])
 
 
 func start_spawning(player: Node2D, bounds: Rect2) -> void:
@@ -332,22 +350,22 @@ func _spawn_single_enemy() -> void:
 	var scene: PackedScene = _get_scene_for_id(enemy_id)
 
 	if scene == null:
-		## Scene not yet assigned in editor — fall back to fodder
+		## Never built (_report_unbuilt_enemies has said so): send fodder rather than nobody.
 		if fodder_scene != null:
 			_mark_wave(_spawn_from_def("fodder", fodder_scene, spawn_pos, effective_difficulty, true))
 		return
 
 	## Swarmer-role IDs always spawn as packs of 3–5.
 	var is_swarmer_role: bool = enemy_id.ends_with("swarmer")
+	var can_elite: bool = _may_be_elite(enemy_id)
 	if is_swarmer_role:
 		var pack_size: int = randi_range(3, 5)
 		for _j in range(pack_size):
 			if active_enemies >= max_enemies:
 				break
 			_mark_wave(_spawn_from_def(enemy_id, scene, _pick_pack_offset(spawn_pos, 22.0),
-					effective_difficulty, true))
+					effective_difficulty, can_elite))
 	else:
-		var can_elite: bool = enemy_id in ["fodder", "brute", "guardian", "cave_fodder", "cave_brute"]
 		_mark_wave(_spawn_from_def(enemy_id, scene, spawn_pos, effective_difficulty, can_elite))
 
 
@@ -570,7 +588,6 @@ func _get_scene_for_id(enemy_id: String) -> PackedScene:
 		"stalker": return stalker_scene
 		"herald": return herald_scene
 		"guardian": return guardian_scene
-		"anchor": return anchor_scene
 		## Phase-Warped: reuse base scenes; stats/behavior come from EnemyDefinition
 		"warped_fodder": return fodder_scene
 		"warped_swarmer": return swarmer_scene
@@ -813,6 +830,18 @@ func _get_edge_spawn_position() -> Vector2:
 		if _is_valid_spawn(last_candidate):
 			return last_candidate
 	return last_candidate
+
+## Any type in the waves may come as an elite, except two: one that hides, because nobody would see the
+## glow before it strikes, and one whose elite touch would kill the frailest character from full health in
+## a calm run. This was a list of ids until 2026-12-25, and enemies added later never got onto it: apart
+## from the Cave, no biome sent a single elite from phase 3 on.
+func _may_be_elite(enemy_id: String) -> bool:
+	var def: EnemyDefinition = _defs.get(enemy_id)
+	if def == null or "Stealth" in def.tags:
+		return false
+	var phase_idx: int = clampi(GameManager.get_effective_phase() - 1, 0, 4)
+	return def.contact_damage * _dmg_mult(phase_idx) * ELITE_TOUCH_MULT < CharacterData.lowest_base_hp()
+
 
 ## Elite chance: 5% base, +0.4% every 30 seconds, +3% per phase beyond phase 1,
 ## +instability tier bonus (up to +20% at Critical), soft cap 50%

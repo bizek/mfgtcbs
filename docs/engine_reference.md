@@ -287,24 +287,26 @@ Every enemy falls into one of six roles. Role is expressed via `def.tags` on the
 | Swarmer | Fast | Low | Low–Med | Large packs | Positioning pressure. Dangerous in volume. |
 | Brute | Slow | High | High | Few | Priority threat. Blocks paths. Demands focused attention. |
 | Ranged/Caster | Stationary/Slow | Medium | Medium | Moderate | Forces movement. Creates danger zones. |
-| Elite | Varies | Boosted | Boosted | Rare | Any base role with 1–2 modifiers applied. Mini-challenge. |
+| Elite | Varies | Boosted | Boosted | Rare | Any base role with one modifier applied. Mini-challenge. |
 | Miniboss | Slow | Very High | Very High | 1–2 per phase | Guards extraction points. Unique attack patterns. Scales at phase × 1.5. |
 
 ### Elite Modifiers
 
-Elites apply 1–2 modifiers on top of any base role:
+Every elite has twice the health, a touch 1.5 times as hard, 3 armor, 2.5 times the XP, and one of these seven
+modifiers, drawn at random (`enemy.gd apply_elite_modifier()`, statuses `elite_*` in `StatusFactory`). It pulses
+in the modifier's color:
 
-| Modifier | Effect |
-|----------|--------|
-| Shielded | Shield must be broken before HP damage applies. |
-| Splitting | On death, splits into 2–3 smaller copies of itself. |
-| Exploding | On death, detonates in an AoE. Punishes melee/close builds. |
-| Vampiric | Heals on hit — must be burst down. |
-| Hasting | Periodically surges to double speed for a few seconds. |
-| Reflecting | Returns a fraction of incoming damage to the attacker. |
-| Summoning | Periodically spawns Fodder enemies. |
+| Modifier | Color | Effect |
+|----------|-------|--------|
+| Shielded | Blue | A shield of 40% of its health on top. |
+| Exploding | Red | Explodes on death: 15 Fire damage within 60 px. Punishes melee/close builds. |
+| Vampiric | Dark red | Heals 40% of its touch damage with every touch. |
+| Hasting | Green | Twice as fast, all the time. |
+| Reflecting | Cyan | Sends the player's projectiles back. They lose the player's bonuses and cost at most half of the frailest character's health. |
+| Regenerating | Light green | Heals 3% of its health every second. |
+| Armored | Gray | 30 Physical and 12 elemental resistance. |
 
-Modifiers are data flags on the EnemyDefinition. Any number can be added post-launch as pure content.
+Which types may be elites: `EnemySpawnManager._may_be_elite()`. There is no list to add a new enemy to.
 
 ### Special Enemy Types
 
@@ -315,7 +317,7 @@ Beyond base roles, these behavioral variants appear at specific phase thresholds
 | Stalker | 3+ | Invisible until close range. Low HP, high burst damage. Distinct audio sting on reveal. |
 | Mimic | 2+ | Disguised as a loot pickup. Reveals and attacks when player enters pickup radius. Replaces roughly 1-in-20 non-resource drops. |
 | Herald | 3+ | No direct attack. Emits an aura buffing nearby enemies (damage, speed, or armor). Fragile but high priority — killing it weakens the surrounding group. |
-| Anchor | 2+ | Plants itself and creates a persistent damage/slow zone. Must be killed to remove the zone. Denies kiting paths. |
+| Anchor | not built | Plants itself and creates a persistent damage/slow zone. Must be killed to remove the zone. Denies kiting paths. |
 | Carrier | 2+ | Holds guaranteed valuable loot but flees the player. Fast and evasive. Chasing it pulls the player out of position. |
 | Phase-Warped | 5 only | Visually alien; unusual movement and attack patterns. Signals the player has crossed into somewhere they don't belong. |
 
@@ -328,6 +330,10 @@ Beyond base roles, these behavioral variants appear at specific phase thresholds
 | Phase 3 | 30% Fodder, 25% Swarmer, 20% Brute, 15% Ranged, 10% Elite | ~15% |
 | Phase 4 | 20% Fodder, 20% Swarmer, 25% Brute, 20% Ranged, 15% Elite | ~25% |
 | Phase 5 | All types active, Phase-Warped dominant | ~40% |
+
+This table is the original design. What each biome really sends is in `LevelData.LEVELS[id].wave_composition`, and
+the elite chance (`_get_elite_chance()`) is 5% + 0.4% per 30 seconds + 3% per phase after the first + the
+instability bonus, at most 50%: about 6 / 10 / 14 / 19 / 23% in phases 1–5 of a calm 8-minute run.
 
 ---
 

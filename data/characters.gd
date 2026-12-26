@@ -19,6 +19,14 @@ static func balance(char_id: String, field: String, fallback: float) -> float:
 	return BalanceOverrides.character_field(char_id, field, float(cd.get(field, fallback)))
 
 
+## What the frailest character of the roster starts with, as tuned.
+static func lowest_base_hp() -> float:
+	var lowest: float = INF
+	for char_id: String in ALL:
+		lowest = minf(lowest, balance(char_id, "base_hp", 100.0))
+	return lowest
+
+
 const ALL: Dictionary = {
 
 	## ─── The Drifter ──────────────────────────────────────────────────────────

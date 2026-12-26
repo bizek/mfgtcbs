@@ -101,9 +101,9 @@ with empty arrays and fill as you go.
         ## Phase 4 — specialist pressure (stalker/guardian use base scenes)
         {"cave_fodder": 0.10, "cave_swarmer": 0.20, "cave_raider": 0.15,
             "cave_brute": 0.10, "stalker": 0.25, "guardian": 0.20},
-        ## Phase 5 — warped variants; anchor uses base scene
-        {"cave_swarmer": 0.12, "anchor": 0.48, "warped_fodder": 0.10,
-            "warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
+        ## Phase 5 — the warped arrive, on top of the cave's own heavies and specialists
+        {"cave_swarmer": 0.12, "cave_raider": 0.14, "cave_brute": 0.14, "stalker": 0.10, "guardian": 0.10,
+            "warped_fodder": 0.10, "warped_swarmer": 0.10, "warped_brute": 0.10, "warped_caster": 0.10},
     ],
     "scene_map": {
         "cave_fodder":     "res://scenes/enemies/cave_fodder.tscn",
@@ -123,7 +123,7 @@ with empty arrays and fill as you go.
 | `name` | yes | Hub display name. |
 | `floor_path` | yes | `res://` path to a floor texture PNG. Use the biome tileset's `Premade Scene` directory as a source. |
 | `wave_composition` | yes | Array of 5 dicts (one per phase). Weights must sum to `1.0` per phase. Keys are `enemy_id` strings. |
-| `scene_map` | yes | Maps biome-specific `enemy_id` → `.tscn` path. IDs absent here fall back to `EnemySpawnManager`'s global scene lookup. Base-roster enemies (`stalker`, `guardian`, `anchor`, `warped_*`) live in the global lookup — omit them from `scene_map`. |
+| `scene_map` | yes | Maps biome-specific `enemy_id` → `.tscn` path. IDs absent here fall back to `EnemySpawnManager`'s global scene lookup. Base-roster enemies (`stalker`, `guardian`, `warped_*`) live in the global lookup — omit them from `scene_map`. An ID with no scene or no data comes out as plain fodder; the level start reports it as an error. |
 
 Start with `wave_composition: []` and `scene_map: {}`. Fill in as enemies are built (Step 4).
 `LevelData.is_configured()` checks whether `wave_composition` is empty — the hub can gate the
@@ -221,17 +221,19 @@ Wave compositions are 5-element arrays in `LevelData.LEVELS[id].wave_composition
 | 2 | Second tier joins; swarm density peaks | Raiders and bats introduced; fodder stays dominant |
 | 3 | Tanky units first appear; player must adapt | Brute enters at 15%; full goblin tribe active |
 | 4 | Shared-roster specialists (`stalker`, `guardian`) | Reduces biome identity, increases mechanical pressure |
-| 5 | Warped variants + `anchor`; biome enemies step back | anchor at 48%; all warped at 10% each |
+| 5 | Warped variants on top of the biome's heavies and specialists | Four warped, stalker and guardian at 10% each; raider and brute at 14%; swarmer at 12% |
 
 **Rules to follow:**
 - Weights must sum exactly to `1.0` per phase.
 - Introduce units at low weight first — a unit that jumps from 0% to 20% in one phase feels jarring.
-- Phase 4–5 can borrow from the shared base roster (`stalker`, `guardian`, `anchor`, `warped_*`);
+- Phase 4–5 can borrow from the shared base roster (`stalker`, `guardian`, `warped_*`);
   these use global scene lookups and don't need entries in your `scene_map`.
 - The bruiser/elite-tier unit should never exceed ~15–20% weight; high HP units that spawn 60% of
   the time create stall loops.
-- Elites (units tagged `["Elite"]`) are eligible from Phase 3 onward by convention. [VERIFY:
-  confirm EnemySpawnManager has phase-gating for elite tags.]
+- Any unit can come as an elite, from phase 1 on, without being listed anywhere. Two kinds never do
+  (`EnemySpawnManager._may_be_elite()`): hidden ones (`["Stealth"]`), and those whose elite touch
+  (`contact_damage` × phase damage × 1.5) would kill the frailest character from full health in a calm run.
+  The tag `["Elite"]` has nothing to do with it.
 
 **Per-level overrides** — if a specific level in the biome needs different wave weights (a boss
 pre-chamber that adds more bruisers, a side room with all-bat pressure), use the `wave_overrides`
