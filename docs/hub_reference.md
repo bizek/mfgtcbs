@@ -2,6 +2,8 @@
 
 The hub is a single room with seven interactive stations. The player walks between them between runs. Getting from "run just ended" to "next run starting" is intentionally fast — under 60 seconds if the player wants to go straight in.
 
+Esc (Start on a controller) with no panel open leads to the main menu: settings, credits, quit and, in debug mode, the Training Room. CONTINUE leads back to the hub.
+
 ---
 
 ## Stations

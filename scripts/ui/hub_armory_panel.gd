@@ -80,6 +80,7 @@ var _list_scroll: ScrollContainer = null   ## the box _scroll_list built last; a
 
 ## Codex overlay
 var _codex_panel: CodexGridPanel = null
+var _codex_btn: Button = null
 
 ## Dynamic mod picker scroll container (rebuilt each open)
 var _picker_scroll: ScrollContainer = null
@@ -838,6 +839,7 @@ func _build_footer(parent: Control) -> void:
 		_style_btn_flat(cb, Color(0.10, 0.06, 0.20, 0.50), Color(0.22, 0.12, 0.40, 0.65))
 		cb.pressed.connect(_on_codex_btn_pressed)
 		hbox.add_child(cb)
+		_codex_btn = cb
 
 
 func _footer_stat(parent: Control, label: String, value: String,
@@ -870,12 +872,16 @@ func _build_codex_overlay() -> void:
 	## the project font's real 16 a line box is 23px tall, and the detail column no longer fits in
 	## a 262px box without scrolling for every entry.
 	_codex_panel          = CodexGridPanel.new()
+	_codex_panel.top_level = true   ## placed on the screen, not relative to this panel
 	_codex_panel.position = Vector2(10.0, 10.0)
 	_codex_panel.size     = Vector2(620.0, 340.0)
 	_codex_panel.visible  = false
-	_codex_panel.close_requested.connect(func(): _codex_panel.visible = false)
+	_codex_panel.close_requested.connect(func():
+		_codex_panel.visible = false
+		_codex_btn.grab_focus())
 	_codex_panel.entry_hovered.connect(func(_cid: StringName): pass)
-	get_parent().add_child(_codex_panel)
+	## A child, not a sibling: it has to go when the hub closes or switches this panel.
+	add_child(_codex_panel)
 
 
 func _on_codex_btn_pressed() -> void:

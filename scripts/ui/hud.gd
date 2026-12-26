@@ -783,12 +783,15 @@ const SKILL_SLOT_GAP: float = 4.0
 const SKILL_SLOT_Y: float = 360.0 - SKILL_SLOT - 6.0
 
 ## ── Buff tracker (chips centered above the Q/E slots) ────────────────────────
-const BUFF_CHIP_W: float = 36.0
+const BUFF_CHIP_W: float = 36.0   ## at least; a longer name gets a wider chip
+const BUFF_CHIP_PAD: float = 3.0
 const BUFF_CHIP_H: float = 13.0
 const BUFF_CHIP_GAP: float = 3.0
 const BUFF_BAR_Y: float = SKILL_SLOT_Y - BUFF_CHIP_H - 5.0
 const BUFF_MAX_CHIPS: int = 8
-## status_id -> short chip label. Anything unlisted falls back to the id, upper-cased.
+## status_id -> short chip label. Anything unlisted shows its id as words. A status that never runs
+## out (a level-up pick, a passive node, a worn trinket) stays off the row unless it is listed here:
+## it would hold one of the eight places all run and say nothing new.
 const BUFF_NAMES: Dictionary = {
 	"steeled": "STEELED",        "aegis": "AEGIS",          "blessed": "BLESSED",
 	"fleetfoot": "SWIFT",        "mana_surge": "SURGE",     "blood_surge": "SURGE",
@@ -798,10 +801,14 @@ const BUFF_NAMES: Dictionary = {
 	## Ranger quiver stance (E). These two carry no duration, so their chip fill sits full for as
 	## long as the head is loaded — that's the intended read: a stance, not a timer.
 	"quiver_fire": "FIRE",       "quiver_frost": "FROST",
-	## No Fighter entries: the two surges that needed names (RHYTHM, RESOLVE) were cut with their
-	## upgrades on 2026-09-05. The truncation hazard they exposed is still real though — the
-	## fallback is id.to_upper().left(7), so any two ids sharing a 7-char prefix collapse to the
-	## same pill. Name any future status whose id starts with a kit name.
+	## High instability. No duration either: it leaves when instability drops again.
+	"void_touched": "VOID",
+	## The short boosts of a level-up pick, a passive node or gear, by the name on its card.
+	"adrenaline_burst": "ADRENALINE",         "last_stand_surge": "LAST STAND",
+	"bulwark_surge": "BULWARK",               "opportunist_burst": "OPPORTUNIST",
+	"tree_second_wind_burst": "SECOND WIND",  "gu_emberheart_burst": "EMBER",
+	"gu_rampage_burst": "BLOODSWORN",         "gu_soulrend_haste_burst": "SOULCAGE",
+	"gu_skull_fury_stack": "SKULLCLEAVER",    "gu_fanfire_burst": "DEADMAN",
 }
 
 func _build_skill_slots() -> void:
@@ -1174,7 +1181,7 @@ func _build_buff_chips() -> void:
 		root.add_child(fill)
 
 		var label := Label.new()
-		label.position = Vector2.ZERO
+		label.position = Vector2(0.0, -2.0)   ## the text's last row would cover the timer bar at 0
 		label.size = Vector2(BUFF_CHIP_W, BUFF_CHIP_H - 2.0)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1195,13 +1202,15 @@ func _update_buff_chips() -> void:
 	if sec == null:
 		return
 	var snapshot: Array[Dictionary] = sec.get_status_snapshot()
+	snapshot = snapshot.filter(func(s: Dictionary) -> bool:
+		return s.time_remaining > 0.0 or BUFF_NAMES.has(s.id))
 	## Stable order: buffs first, then debuffs, alphabetical within — chips don't shuffle.
 	snapshot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.is_positive != b.is_positive:
 			return a.is_positive
 		return String(a.id) < String(b.id))
 	var count: int = mini(snapshot.size(), BUFF_MAX_CHIPS)
-	var row_w: float = count * BUFF_CHIP_W + maxf(0.0, count - 1) * BUFF_CHIP_GAP
+	var x: float = 0.0
 	for i in range(BUFF_MAX_CHIPS):
 		var chip: Dictionary = _buff_chips[i]
 		if i >= count:
@@ -1209,11 +1218,10 @@ func _update_buff_chips() -> void:
 			chip.id = ""
 			continue
 		var s: Dictionary = snapshot[i]
-		chip.root.position = Vector2(320.0 - row_w * 0.5 + i * (BUFF_CHIP_W + BUFF_CHIP_GAP), BUFF_BAR_Y)
+		var chip_name: String = BUFF_NAMES.get(s.id, String(s.id).capitalize().to_upper())
+		chip.label.text = chip_name if s.stacks <= 1 else "%s x%d" % [chip_name, s.stacks]
 		if chip.id != s.id:
 			chip.id = s.id
-			var chip_name: String = BUFF_NAMES.get(s.id, String(s.id).to_upper().left(7))
-			chip.label.text = chip_name if s.stacks <= 1 else "%s x%d" % [chip_name, s.stacks]
 			## Green pill for buffs, red for debuffs on the player.
 			chip.bg.modulate = Color(0.55, 0.85, 0.55, 0.95) if s.is_positive else Color(0.95, 0.5, 0.5, 0.95)
 			chip.fill.color = Color(0.55, 1.0, 0.55) if s.is_positive else Color(1.0, 0.55, 0.45)
@@ -1221,14 +1229,21 @@ func _update_buff_chips() -> void:
 			chip.root.modulate = Color(1.6, 1.6, 1.3, 1.0)
 			var t: Tween = chip.root.create_tween()
 			t.tween_property(chip.root, "modulate", Color.WHITE, 0.2)
-		elif s.stacks > 1:
-			var chip_name2: String = BUFF_NAMES.get(s.id, String(s.id).to_upper().left(7))
-			chip.label.text = "%s x%d" % [chip_name2, s.stacks]
+		## As wide as its text needs, or a long name runs into the next chip.
+		var w: float = maxf(BUFF_CHIP_W, chip.label.get_minimum_size().x + BUFF_CHIP_PAD * 2.0)
+		chip.bg.size.x = w
+		chip.label.size.x = w
+		chip.root.position = Vector2(x, BUFF_BAR_Y)
+		x += w + BUFF_CHIP_GAP
 		var frac: float = 1.0
 		if s.base_duration > 0.0 and s.time_remaining > 0.0:
 			frac = clampf(s.time_remaining / s.base_duration, 0.0, 1.0)
-		chip.fill.size.x = (BUFF_CHIP_W - 4.0) * frac
+		chip.fill.size.x = (w - 4.0) * frac
 		chip.root.visible = true
+	## Centre the row now that its width is known.
+	var left: float = 320.0 - (x - BUFF_CHIP_GAP) * 0.5
+	for i in count:
+		_buff_chips[i].root.position.x += left
 
 
 func _refresh_skill_slot_keys() -> void:

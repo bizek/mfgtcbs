@@ -126,7 +126,7 @@ override file avoids slowly filling with lies about what is tuned.
 
 ## Training Room
 
-**Main menu → TRAINING ROOM.** A flat arena with no clock, no waves, no extraction. Built so
+**Main menu → TRAINING ROOM** (Esc in the hub opens the main menu). A flat arena with no clock, no waves, no extraction. Built so
 ability work doesn't need a full run — and because Reckoning literally could not be tested in
 a real run (its own tick damage killed everything before the dome could soak a hit).
 

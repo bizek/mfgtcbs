@@ -515,6 +515,8 @@ func _key_label(event: InputEventKey) -> String:
 	if event.physical_keycode != KEY_NONE:
 		return OS.get_keycode_string(
 				DisplayServer.keyboard_get_keycode_from_physical(event.physical_keycode))
+	if event.keycode == KEY_ESCAPE:
+		return "Esc"   ## as in back_glyph(); Godot spells it out
 	if event.keycode != KEY_NONE:
 		return OS.get_keycode_string(event.keycode)
 	if event.key_label != KEY_NONE:

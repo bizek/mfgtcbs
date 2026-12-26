@@ -40,5 +40,6 @@ extends Resource
 ## Keep this status out of the HUD buff row. The row is eight chips wide and each one draws a
 ## DRAINING TIMER, so it is built for temporary state; a permanent passive sits there at full fill
 ## forever, says nothing the player does not already know, and crowds out the timed buff they
-## actually need to read. Set on the permanent "you picked this upgrade" shells, never on a surge.
+## actually need to read. A status that never runs out stays off the row even without this, unless
+## hud.gd's BUFF_NAMES lists it.
 @export var hud_hidden: bool = false

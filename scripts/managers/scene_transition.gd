@@ -23,6 +23,7 @@ const FADE_IN: float = 0.22
 
 var _veil: ColorRect = null
 var _busy: bool = false
+var came_from: String = ""   ## the scene the last change left; the credits go back by it
 
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func change_scene(path: String, fade_out: float = FADE_OUT, fade_in: float = FAD
 		push_error("SceneTransition: no scene at %s — not changing" % path)
 		return
 	_busy = true
+	came_from = get_tree().current_scene.scene_file_path
 
 	await _fade(0.0, 1.0, fade_out)
 

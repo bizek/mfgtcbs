@@ -2,7 +2,8 @@ extends Control
 
 ## Main Menu — title screen. Boots first; Continue/New Game route into the game.
 ## New player (no save) skips the hub entirely on New Game — first boot fast path (D4).
-## Returning player (save exists) keeps menu -> hub via Continue.
+## Returning player (save exists) keeps menu -> hub via Continue. Esc in the hub opens this again,
+## so nothing here may assume that the game has only just started.
 
 
 const C_CARD    := Color(0.082, 0.075, 0.063)
@@ -275,6 +276,10 @@ func _on_training_pressed() -> void:
 	## training_mode is set before the fade and nothing clears it on this path —
 	## there is no TrainingPanel in the main menu, so the _exit_tree footgun in
 	## CLAUDE.md does not apply here.
+	## Not during a fade: the change is refused then, but the flag would turn the next real run
+	## into a training room.
+	if SceneTransition._busy:
+		return
 	GameManager.training_mode = true
 	SceneTransition.change_scene("res://scenes/main_arena.tscn")
 
@@ -318,6 +323,7 @@ func _start_new_game() -> void:
 	## now match CONTINUE's (_on_continue_pressed) — no reason for NEW GAME's fade to
 	## differ once both land on the same scene.
 	ProgressionManager.reset_save()
+	GameManager.set_level(1)   ## the destination last picked at the launch pad is locked again
 	SceneTransition.change_scene("res://scenes/hub.tscn")
 
 # ── New Game overwrite confirmation ─────────────────────────────────────────

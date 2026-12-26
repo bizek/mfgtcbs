@@ -107,7 +107,8 @@ func _ready() -> void:
 		if visible:
 			_shown = true
 			_refresh()
-			UINav.focus_first(self)
+			## Deferred: this signal comes before the children count as visible, so nothing was found.
+			Callable(UINav, "focus_first").call_deferred(self)
 		elif _shown:
 			CodexManager.mark_all_seen()
 	)
@@ -178,6 +179,7 @@ func _build_ui() -> void:
 	header.add_child(_counter_label)
 
 	var close_btn := Button.new()
+	close_btn.name = "CloseButton"   ## UINav.focus_first goes past this name
 	close_btn.text = "X"
 	close_btn.focus_mode = Control.FOCUS_ALL
 	close_btn.custom_minimum_size = Vector2(20.0, 0.0)

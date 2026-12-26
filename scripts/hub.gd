@@ -329,6 +329,9 @@ func _build_ui() -> void:
 	_glyph_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_glyph_bar.offset_top = -14.0
 	_glyph_bar.offset_bottom = 0.0
+	## It lies on the bare map: grey text on grey snow cannot be read without an outline.
+	_glyph_bar.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	_glyph_bar.add_theme_constant_override("outline_size", 2)
 	_panel_layer.add_child(_glyph_bar)
 	InputGlyphs.device_changed.connect(func(_v: bool): _refresh_glyph_bar())
 
@@ -430,6 +433,13 @@ func _switch_panel(direction: int) -> void:
 	_close_panel()
 	_open_panel(_STATION_ORDER[next_idx])
 
+## Esc / Start with no panel open: the main menu, whose CONTINUE leads back here.
+## An event rather than a poll like the keys above: the Esc that closes a panel is used up there,
+## but a poll in the same frame would still see it and leave the hub as well.
+func _unhandled_input(event: InputEvent) -> void:
+	if _active_panel == null and event.is_action_pressed("pause"):
+		SceneTransition.change_scene("res://scenes/main_menu.tscn")
+
 # ── Panel system ──────────────────────────────────────────────────────────────
 
 func _open_panel(station_id: String) -> void:
@@ -469,6 +479,6 @@ func _refresh_glyph_bar() -> void:
 	if _active_panel != null:
 		_glyph_bar.set_pairs([["confirm", "Select"], ["back", "Close"], ["switch", "Switch Panel"]])
 	elif not _active_station_id.is_empty():
-		_glyph_bar.set_pairs([["interact", "Interact"], ["switch", "Jump to Panel"]])
+		_glyph_bar.set_pairs([["interact", "Interact"], ["switch", "Jump to Panel"], ["pause", "Main Menu"]])
 	else:
-		_glyph_bar.set_pairs([])
+		_glyph_bar.set_pairs([["pause", "Main Menu"]])
