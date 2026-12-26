@@ -30,6 +30,7 @@ static func _create_melee_attack(base_damage: float) -> AbilityDefinition:
 	dmg.damage_type = "Physical"
 	dmg.base_damage = base_damage
 	dmg.aoe_radius = 20.0
+	dmg.around_self = true
 
 	var aa := AbilityDefinition.new()
 	aa.ability_id = "stalker_slash"

@@ -1,7 +1,16 @@
 class_name AreaDamageEffect
 extends Resource
-## Effect sub-resource: deal damage to all enemies within a radius of the target's position.
+## Effect sub-resource: deal damage to all enemies in an area.
 ## Full damage pipeline (DamageCalculator) runs per target — not raw/flat damage.
+##
+## WHERE it lands decides WHO it spares:
+##   by default          round the target, wherever that body is by now, and sparing it: a splash
+##                       for whoever stands next to someone who already took the direct hit.
+##                       A player kit targets the player, so there it spares nobody it could hurt.
+##   around_self         round the attacker. Spares nobody.
+##   telegraph_id        on the ground the attacker's own warning marked. Spares nobody.
+## An enemy's own slam needs one of the last two. Its target is the player, so as a splash it hits
+## everybody except them, which is why boss slams did nothing until 2026-12-23.
 
 @export var damage_type: String = "Physical"
 @export var scaling_attribute: String = ""      ## Modifier tag to scale from ("" = no scaling)
@@ -19,6 +28,11 @@ extends Resource
 ## caster = sqrt(radius^2 - offset^2). Keep offset < radius or the caster's own position falls
 ## outside its hit zone and enemies hugging them are missed entirely.
 @export var aoe_forward_offset: float = 0.0
+## Land round the attacker instead of round the target (a melee enemy's ground slam).
+@export var around_self: bool = false
+## Land on the ground marked by the SpawnTelegraphEffect with this id that the same attack showed
+## earlier: its place, its shape, its size (aoe_radius is not used). Whoever left it in time is safe.
+@export var telegraph_id: String = ""
 ## Optional per-hit effects executed on each enemy this AoE damages (e.g. Galvanized Bleed spread).
 @export var on_hit_effects: Array = []
 

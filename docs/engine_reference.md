@@ -734,7 +734,7 @@ All in `data/resources/effects/`. Each is a Resource with @export fields, zero b
 | `ApplyStatusEffectData` | Apply status. `apply_to_self` for self-buffs. |
 | `ApplyShieldEffect` | Add shield HP with attribute scaling. |
 | `ApplyModifierEffectData` | Add modifier directly (bypasses status system). |
-| `AreaDamageEffect` | AOE damage around target position via SpatialGrid. |
+| `AreaDamageEffect` | Area damage via SpatialGrid, in one of three places. Default: splash round the target, which itself is **spared** (it took the direct hit). `around_self`: round the attacker. `telegraph_id`: on the ground that warning of the attacker's marked, in its shape. The last two spare nobody and run once per cast, not once per target. |
 | `DisplacementEffect` | Throw/knockback/pull/charge with on-arrival effects. |
 | `SpawnProjectilesEffect` | Spawn projectiles via ProjectileManager. Patterns: radial, aimed_single, spread, at_targets. |
 | `CleanseEffect` | Remove statuses by polarity or specific ID. |
@@ -744,7 +744,7 @@ All in `data/resources/effects/`. Each is a Resource with @export fields, zero b
 | `OverflowChainEffect` | Overkill chains to nearby enemies. |
 | `ResurrectEffect` | Revive nearest same-faction corpse (stub). |
 | `SummonEffect` | Spawn summon entity (stub). |
-| `SpawnTelegraphEffect` | Spawn a telegraph indicator via `TelegraphManager`; used for boss wind-ups and area warnings before hit-frame. |
+| `SpawnTelegraphEffect` | Spawn a telegraph indicator via `TelegraphManager`; used for boss wind-ups and area warnings before hit-frame. Give it a `telegraph_id` and an `AreaDamageEffect` with the same id lands on exactly that ground. The warning goes when its attack ends or its owner dies. |
 
 ## Debug Tools
 

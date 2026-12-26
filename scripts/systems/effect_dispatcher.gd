@@ -124,28 +124,9 @@ static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 	elif effect is AreaDamageEffect:
 		if not source_alive:
 			return
-		if not is_instance_valid(target):
-			return
 		if not combat_manager or not combat_manager.get("spatial_grid"):
 			return
-		var grid: SpatialGrid = combat_manager.spatial_grid
-		var enemy_faction: int = _get_enemy_faction(source)
-		var radius_sq: float = effect.aoe_radius * effect.aoe_radius
-		## Directional melee: push the circle out along the source's aim so the hit lands in FRONT
-		## rather than all around (see AreaDamageEffect.aoe_forward_offset). Duck-typed — a source
-		## with no aim (every enemy) keeps the centred circle exactly as before.
-		var aoe_center: Vector2 = target.global_position
-		if effect.aoe_forward_offset != 0.0 and source.has_method("get_aim_direction"):
-			var aim: Vector2 = source.get_aim_direction()
-			if aim.length_squared() > 0.0:
-				aoe_center += aim.normalized() * effect.aoe_forward_offset
-		## Draw before the damage query so the ring is already expanding as the numbers pop.
-		## Duck-typed on the SOURCE: the player owns the pack sheet and the tween, and an enemy
-		## AoE simply does not draw — which is the existing behaviour for every enemy AoE in the
-		## game, so this adds nothing to their frame cost.
-		if effect.vfx_shockwave and source.has_method("spawn_shockwave_at"):
-			source.spawn_shockwave_at(aoe_center, effect.aoe_radius, effect.vfx_color)
-		var aoe_targets: Array = grid.get_nearby_in_range(aoe_center, enemy_faction, radius_sq)
+		var aoe_targets: Array = _get_area_targets(effect, source, target, combat_manager)
 		var dmg_effect := DealDamageEffect.new()
 		dmg_effect.damage_type = effect.damage_type
 		dmg_effect.scaling_attribute = effect.scaling_attribute
@@ -153,8 +134,6 @@ static func execute_effect(effect: Resource, source: Node2D, target: Node2D,
 		dmg_effect.base_damage = effect.base_damage
 		var total_aoe_damage: float = 0.0
 		for aoe_target in aoe_targets:
-			if aoe_target == target:
-				continue
 			if not aoe_target.is_alive:
 				continue
 			var hit: HitData = DamageCalculator.calculate_damage(
@@ -240,10 +219,54 @@ static func execute_effects(effects: Array, source: Node2D, targets: Array,
 			_execute_echo_at_nearby(effect, source, ability, combat_manager, fallback_source)
 		elif effect is ApplyStatusEffectData and effect.apply_to_self:
 			execute_effect(effect, source, source, ability, combat_manager, fallback_source)
+		elif effect is AreaDamageEffect and (effect.around_self or effect.telegraph_id != ""):
+			## A blow with a place of its own lands once, whoever it was meant for and whether or
+			## not they are still alive (a boss can aim at a summon that dies during the wind-up).
+			execute_effect(effect, source, null, ability, combat_manager, fallback_source)
 		else:
 			for target in targets:
 				if is_instance_valid(target) and target.is_alive:
 					execute_effect(effect, source, target, ability, combat_manager, fallback_source)
+
+
+## Everyone an AreaDamageEffect hits. Where it lands decides whom it spares: see the resource.
+static func _get_area_targets(effect: AreaDamageEffect, source: Node2D, target: Node2D,
+		combat_manager: Node2D) -> Array:
+	var grid: SpatialGrid = combat_manager.spatial_grid
+	var enemy_faction: int = _get_enemy_faction(source)
+
+	if effect.telegraph_id != "":
+		var ground: Telegraph2D = combat_manager.telegraph_manager.find(source, effect.telegraph_id)
+		if ground == null:
+			push_error("AreaDamageEffect: no warning '%s' was given, so there is nowhere to land"
+					% effect.telegraph_id)
+			return []
+		return grid.get_all(enemy_faction).filter(func(e) -> bool:   ## untyped: may be freed by now
+			return is_instance_valid(e) and ground.covers(e.global_position))
+
+	var radius_sq: float = effect.aoe_radius * effect.aoe_radius
+	if effect.around_self:
+		return grid.get_nearby_in_range(source.global_position, enemy_faction, radius_sq)
+
+	if not is_instance_valid(target):
+		return []
+	## Directional melee: push the circle out along the source's aim so the hit lands in FRONT
+	## rather than all around (see AreaDamageEffect.aoe_forward_offset). Duck-typed — a source
+	## with no aim (every enemy) keeps the centred circle exactly as before.
+	var aoe_center: Vector2 = target.global_position
+	if effect.aoe_forward_offset != 0.0 and source.has_method("get_aim_direction"):
+		var aim: Vector2 = source.get_aim_direction()
+		if aim.length_squared() > 0.0:
+			aoe_center += aim.normalized() * effect.aoe_forward_offset
+	## Draw before the damage is dealt so the ring is already expanding as the numbers pop.
+	## Duck-typed on the SOURCE: the player owns the pack sheet and the tween, and an enemy
+	## AoE simply does not draw — which is the existing behaviour for every enemy AoE in the
+	## game, so this adds nothing to their frame cost.
+	if effect.vfx_shockwave and source.has_method("spawn_shockwave_at"):
+		source.spawn_shockwave_at(aoe_center, effect.aoe_radius, effect.vfx_color)
+	var hit: Array = grid.get_nearby_in_range(aoe_center, enemy_faction, radius_sq)
+	hit.erase(target)
+	return hit
 
 
 ## Ancestral Call. Replays a payload at up to `copies` other enemies near the source.

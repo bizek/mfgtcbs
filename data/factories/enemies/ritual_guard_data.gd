@@ -65,7 +65,7 @@ static func _warding_strike() -> AbilityDefinition:
 	var strike := AreaDamageEffect.new()
 	strike.damage_type = "Physical"
 	strike.base_damage = 36.0
-	strike.aoe_radius = 52.0
+	strike.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [strike]
@@ -99,24 +99,24 @@ static func _seal_the_door() -> AbilityDefinition:
 	telegraph.shape = "ring"
 	telegraph.anchor = "source_position"
 	telegraph.radius = 155.0
-	telegraph.duration = 1.15
+	telegraph.duration = 2.0   ## enough to get out from right beside it (boss guide)
 	telegraph.color = Color(0.54, 0.38, 0.80, 0.55)
 	telegraph.fill_build_up = true
 	telegraph.telegraph_id = "ritual_guard_seal"
 
 	var windup := ChoreographyPhase.new()
 	windup.animation = "attack"
-	windup.telegraph_speed_scale = 0.35
+	windup.telegraph_speed_scale = 0.2
 	windup.effects = [telegraph]
 	windup.hit_frame = -1
 	windup.exit_type = "wait"
-	windup.wait_duration = 1.15
+	windup.wait_duration = 2.0
 	windup.default_next = 1
 
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Void"
 	burst.base_damage = 44.0
-	burst.aoe_radius = 155.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]

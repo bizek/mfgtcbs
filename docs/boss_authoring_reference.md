@@ -48,7 +48,7 @@ Bosses express attack patterns as `AbilityDefinition` objects wired to `Choreogr
 ## Phase 0: telegraph + wait
 var tel := SpawnTelegraphEffect.new()
 tel.shape = "circle"        # "circle", "ring", "line", "cone"
-tel.anchor = "target_position"  # or "source_position", "source_forward_line"
+tel.anchor = "target_position"  # or "source_position", "source_forward_locked", "source_forward_line"
 tel.radius = 80.0
 tel.duration = 0.75
 tel.color = Color(...)
@@ -61,9 +61,13 @@ windup.exit_type = "wait"
 windup.wait_duration = 0.75   # must match tel.duration
 windup.default_next = 1
 
-## Phase 1: damage
+## Phase 1: damage — on exactly the ground the warning marked
+var damage := AreaDamageEffect.new()
+damage.base_damage = 22.0
+damage.telegraph_id = tel.telegraph_id
+
 var hit := ChoreographyPhase.new()
-hit.effects = [damage_effect]
+hit.effects = [damage]
 hit.exit_type = "wait"
 hit.wait_duration = 0.4
 hit.default_next = -1         # -1 ends choreography, ability goes on cooldown
@@ -73,7 +77,7 @@ Available damage effects — see `engine_reference.md` §EffectDispatcher:
 
 | Effect | Use case |
 |--------|---------|
-| `AreaDamageEffect` | Circle AoE centered on a point |
+| `AreaDamageEffect` | Slams. `telegraph_id` = the wind-up's warning: hits whoever stands on that drawing when it lands, whatever its shape (`aoe_radius` is not used). `around_self` = a circle round the attacker, for a small swing without a warning. **With neither it is splash: a circle round the target that skips the target**, so an enemy's never hurts the player it was aimed at |
 | `DealDamageEffect` | Direct hit (inside projectile `on_hit_effects`) |
 | `SpawnProjectilesEffect` | Radial bursts, aimed spreads, single shots |
 | `GroundZoneEffect` | Persistent floor hazard that ticks |
@@ -110,14 +114,19 @@ Every boss skill that deals > 15 damage **must** have a telegraph. Rules of thum
 
 | Pattern | Telegraph shape | Duration target | Notes |
 |---------|----------------|-----------------|-------|
-| Point-targeted AoE | `circle` at `target_position` | 0.7–1.0 s | Fill build-up visualizes remaining time |
-| Boss self-centered burst | `ring` at `source_position` | 0.9–1.2 s | Larger radius = longer telegraph |
-| Directional sweep | `cone` at `source_forward_line` | 0.8–1.0 s | Player must move to the side |
-| Charge | `line` at `source_forward_line` | 0.5–0.7 s | Shorter OK — charge is visually obvious |
+| Point-targeted AoE | `circle` at `target_position` | 0.6–0.8 s up to 80 px, 1.0 s at 90, 1.1 s at 100 | Fill build-up visualizes remaining time |
+| Boss self-centered burst | `ring` at `source_position` | 1.3 s at 125 px, 2.0 s at 155, 2.9 s at 200 | Larger radius = longer telegraph, see below |
+| Directional sweep | `cone` at `source_forward_locked` | 0.8–1.0 s | Aimed once, when it appears, so the player can step out to the side |
+| Charge, volley | `line` at `source_forward_line` | 0.5–0.7 s | Keeps turning towards the player. Shorter OK — charge is visually obvious |
 
-Telegraph duration must equal `ChoreographyPhase.wait_duration`. Set `telegraph_speed_scale` to match (0.5 = half animation speed during wind-up, which reads as slow/threatening).
+Telegraph duration must equal `ChoreographyPhase.wait_duration`. Set `telegraph_speed_scale` to match (0.5 = half animation speed during wind-up, which reads as slow/threatening): `frames of the pose / (animation fps × duration)`, so a longer warning needs a smaller scale or the attack animation ends before the hit. `cone_angle_deg` is the whole arc, edge to edge.
 
-Player movement speed is ~200 px/s. A 100 px radius circle telegraph at 0.75 s gives the player ~150 px of escape margin — enough for one roll but not a leisurely stroll. The design target: **avoidable with correct read, unavoidable if ignored**.
+The design target: **avoidable with correct read, unavoidable if ignored**. Players walk at 46–64 px/s (the Shade is slowest) and dash about 76 px, once every 1.6 s. Somebody who needs 0.3 s to notice the warning, then dashes and keeps walking, gets out in time if the warning lasts at least
+
+- circle on the player: `0.58 + (radius − 76) / 46` seconds,
+- ring round the boss: `0.64 + (radius − 96) / 46` seconds (whoever stands beside the boss is already 20 px out).
+
+Every shipped slam was checked against this with real input for the Shade, the Sellsword, the Warden, the Whisper, the Demon and the Spark (2026-12-23); until then none of them could hurt the player at all, and six rings were too quick to leave.
 
 Damage relative to player HP at wave-phase 5 (expected ~200 HP with two upgrade tiers): a single boss hit should be 15–20% of player HP (30–40 dmg) at most. Stacked hits that overlap (e.g., a nova burst + ground zone) should not instant-kill a healthy player.
 
@@ -148,9 +157,9 @@ The auto-attack is a 7-phase stance machine. Each cycle begins at phase 0 — a 
 | ≤ 50% | `branch_enraged` | **Tidal Sweep** (phases 3–4) |
 | ≤ 25% | `branch_desperate` (tested first) | **Collapse Nova** (phases 5–6) |
 
-**Abyssal Slam** (phases 1–2): Circle telegraph at target position, radius 100, 1.0 s wind-up. On hit: `AreaDamageEffect`, 33 Void dmg, 100 px radius. *Design intent*: Standard point-and-dodge. Teaches the telegraph pattern before it escalates.
+**Abyssal Slam** (phases 1–2): Circle telegraph at target position, radius 100, 1.1 s wind-up. On hit: `AreaDamageEffect`, 33 Void dmg on the drawn circle. *Design intent*: Standard point-and-dodge. Teaches the telegraph pattern before it escalates.
 
-**Tidal Sweep** (phases 3–4): Cone telegraph forward-facing, 170 px long, 70° wide, 0.9 s wind-up. On hit: `AreaDamageEffect`, 27 Void dmg, 150 px radius. *Design intent*: The player learns to dodge laterally, not backwards. Activates at half HP — the fight changes gear. Note: the cone telegraph is visual; the hit box is a full 150 px radius (v1 approximation — true sector damage is a future engine feature).
+**Tidal Sweep** (phases 3–4): Cone telegraph forward-facing, 170 px long, 70° wide, 0.9 s wind-up, aimed once when it appears. On hit: `AreaDamageEffect`, 27 Void dmg on the drawn cone. *Design intent*: The player learns to dodge laterally, not backwards. Activates at half HP — the fight changes gear.
 
 **Collapse Nova** (phases 5–6): Ring telegraph at source, radius 260 px, 1.5 s wind-up. On hit: 18-projectile radial burst (pierce-all, 160 px/s, 380 px range, 18 Void dmg each) + 140 px ground zone under the boss for 8 s (ticks 4 Void dmg every 0.4 s). *Design intent*: Desperation move. Forces the player away from the boss with the projectile burst, then the void pool denies the center of the arena. Good builds need to burst the remaining ~400 HP through the coverage.
 
@@ -233,6 +242,7 @@ Before declaring done:
 
 - [ ] **Damage check**: Does the boss die to a Phase 5 build in ~45–90 seconds?
 - [ ] **Lethality check**: Does the boss kill a player who stands still and ignores telegraphs within 15 seconds?
+- [ ] **Dodge check**: Does every slam name its warning (`telegraph_id`), and does the warning last as long as the rule under "Telegraph and Counterplay" asks?
 - [ ] **Build variety**: Test at least three build archetypes (melee, ranged, status). No build should be completely invalidated by a single mechanic.
 - [ ] **Transition readability**: Phase transitions have distinct visual color shifts in telegraphs.
 - [ ] **Death flow**: Boss death → `enemy_spawn_manager` clears gate → LevelExit becomes active → player can extract.

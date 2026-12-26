@@ -100,7 +100,7 @@ static func _royal_wrath_stance_machine() -> AbilityDefinition:
 	var smash_dmg := AreaDamageEffect.new()
 	smash_dmg.damage_type = "Physical"
 	smash_dmg.base_damage = 30.0
-	smash_dmg.aoe_radius = 90.0
+	smash_dmg.telegraph_id = tel_smash.telegraph_id
 
 	var smash_hit := ChoreographyPhase.new()
 	smash_hit.effects = [smash_dmg]
@@ -112,7 +112,7 @@ static func _royal_wrath_stance_machine() -> AbilityDefinition:
 	## ── Royal Rampage (enraged, phases 3–4) ──────────────────────────────────
 	var tel_rampage := SpawnTelegraphEffect.new()
 	tel_rampage.shape = "cone"
-	tel_rampage.anchor = "source_forward_line"
+	tel_rampage.anchor = "source_forward_locked"
 	tel_rampage.length = 160.0
 	tel_rampage.cone_angle_deg = 70.0
 	tel_rampage.duration = 0.9
@@ -131,7 +131,7 @@ static func _royal_wrath_stance_machine() -> AbilityDefinition:
 	var rampage_dmg := AreaDamageEffect.new()
 	rampage_dmg.damage_type = "Physical"
 	rampage_dmg.base_damage = 26.0
-	rampage_dmg.aoe_radius = 140.0
+	rampage_dmg.telegraph_id = tel_rampage.telegraph_id
 
 	var rampage_hit := ChoreographyPhase.new()
 	rampage_hit.effects = [rampage_dmg]

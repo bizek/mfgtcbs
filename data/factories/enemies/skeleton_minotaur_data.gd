@@ -61,7 +61,7 @@ static func _gore_slam() -> AbilityDefinition:
 	var slam := AreaDamageEffect.new()
 	slam.damage_type = "Physical"
 	slam.base_damage = 26.0
-	slam.aoe_radius = 70.0
+	slam.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [slam]
@@ -93,24 +93,24 @@ static func _bone_quake() -> AbilityDefinition:
 	telegraph.shape = "ring"
 	telegraph.anchor = "source_position"
 	telegraph.radius = 125.0
-	telegraph.duration = 1.0
+	telegraph.duration = 1.3   ## enough to get out from right beside it (boss guide)
 	telegraph.color = Color(0.80, 0.78, 0.66, 0.55)
 	telegraph.fill_build_up = true
 	telegraph.telegraph_id = "minotaur_quake"
 
 	var windup := ChoreographyPhase.new()
 	windup.animation = "attack"
-	windup.telegraph_speed_scale = 0.4
+	windup.telegraph_speed_scale = 0.31
 	windup.effects = [telegraph]
 	windup.hit_frame = -1
 	windup.exit_type = "wait"
-	windup.wait_duration = 1.0
+	windup.wait_duration = 1.3
 	windup.default_next = 1
 
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Physical"
 	burst.base_damage = 30.0
-	burst.aoe_radius = 125.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]

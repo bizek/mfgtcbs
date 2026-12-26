@@ -69,7 +69,7 @@ static func _scythe_reap() -> AbilityDefinition:
 	var reap := AreaDamageEffect.new()
 	reap.damage_type = "Void"
 	reap.base_damage = 38.0
-	reap.aoe_radius = 76.0
+	reap.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [reap]
@@ -142,24 +142,24 @@ static func _wing_storm() -> AbilityDefinition:
 	telegraph.shape = "ring"
 	telegraph.anchor = "source_position"
 	telegraph.radius = 190.0
-	telegraph.duration = 1.35
+	telegraph.duration = 2.7   ## enough to get out from right beside it (boss guide)
 	telegraph.color = Color(0.58, 0.38, 0.80, 0.50)
 	telegraph.fill_build_up = true
 	telegraph.telegraph_id = "angel_wing_storm"
 
 	var windup := ChoreographyPhase.new()
 	windup.animation = "attack"
-	windup.telegraph_speed_scale = 0.35
+	windup.telegraph_speed_scale = 0.175
 	windup.effects = [telegraph]
 	windup.hit_frame = -1
 	windup.exit_type = "wait"
-	windup.wait_duration = 1.35
+	windup.wait_duration = 2.7
 	windup.default_next = 1
 
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Void"
 	burst.base_damage = 46.0
-	burst.aoe_radius = 190.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]

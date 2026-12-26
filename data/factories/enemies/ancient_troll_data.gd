@@ -73,7 +73,7 @@ static func _crushing_blow() -> AbilityDefinition:
 	var slam_dmg := AreaDamageEffect.new()
 	slam_dmg.damage_type = "Physical"
 	slam_dmg.base_damage = 22.0
-	slam_dmg.aoe_radius = 75.0
+	slam_dmg.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [slam_dmg]

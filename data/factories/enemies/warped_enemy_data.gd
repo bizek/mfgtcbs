@@ -197,6 +197,7 @@ static func _create_void_slam(base_damage: float) -> AbilityDefinition:
 	dmg.damage_type = "Void"
 	dmg.base_damage = base_damage * 1.2
 	dmg.aoe_radius = 45.0
+	dmg.around_self = true
 
 	var aa := AbilityDefinition.new()
 	aa.ability_id = "warped_brute_void_slam"

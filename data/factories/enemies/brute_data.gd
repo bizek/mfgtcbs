@@ -28,6 +28,7 @@ static func _create_ground_slam(base_damage: float) -> AbilityDefinition:
 	dmg.damage_type = "Physical"
 	dmg.base_damage = base_damage * 1.2
 	dmg.aoe_radius = 45.0
+	dmg.around_self = true
 
 	var aa := AbilityDefinition.new()
 	aa.ability_id = "brute_slam"

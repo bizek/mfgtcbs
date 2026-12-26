@@ -1,8 +1,12 @@
 class_name Telegraph2D
 extends Node2D
-## Single telegraph wind-up visual. Ad-hoc node (no pool). Spawned by
-## TelegraphManager and parented to the current scene so it doesn't move
+## Single telegraph wind-up visual, and the ground its slam lands on. Ad-hoc node (no pool).
+## Spawned by TelegraphManager and parented to the current scene so it doesn't move
 ## with the caster unless configured to follow.
+##
+## With a telegraph_id the ground outlives the drawing. The AreaDamageEffect with the same id lands
+## when the wind-up is over, a frame after the drawing has run out, and asks covers() who is still
+## standing there: the blow cannot disagree with the picture, because it is the same object.
 
 var shape: String = "circle"
 var anchor: String = "target_position"
@@ -98,10 +102,25 @@ static func _get_art_frames() -> SpriteFrames:
 func _process(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= duration:
-		queue_free()
-		return
+		if telegraph_id == "" or not is_instance_valid(source):
+			queue_free()
+			return
+		hide()   ## the ground stays marked until its attack is over (TelegraphManager.cleanup_entity)
 	_update_transform()
 	queue_redraw()
+
+
+## Is this point on the marked ground? A ring is a wave that starts at its middle, so it covers the
+## whole disc and not only the band.
+func covers(point: Vector2) -> bool:
+	var p: Vector2 = to_local(point)
+	match shape:
+		"line":
+			return p.x >= 0.0 and p.x <= length and absf(p.y) <= width * 0.5
+		"cone":
+			return p.length() <= length and absf(p.angle()) <= cone_angle_rad * 0.5
+		_:
+			return p.length() <= radius
 
 
 func _update_transform() -> void:
@@ -115,9 +134,11 @@ func _update_transform() -> void:
 		"source_position":
 			if is_instance_valid(source):
 				global_position = source.global_position
-		"source_forward_line":
+		"source_forward_line", "source_forward_locked":
 			if is_instance_valid(source):
 				global_position = source.global_position
+			if anchor == "source_forward_locked" and elapsed > 0.0:
+				return
 			if is_instance_valid(source) and is_instance_valid(target):
 				_facing = (target.global_position - source.global_position).angle()
 				rotation = _facing
@@ -145,7 +166,7 @@ func _draw() -> void:
 		"line":
 			_draw_line_rect(length, width, fill_color, outline_color)
 		"cone":
-			_draw_cone(length, cone_angle_rad, fill_color, outline_color)
+			_draw_cone(length, cone_angle_rad * 0.5, fill_color, outline_color)
 
 
 func _draw_circle_outline(center: Vector2, r: float, color: Color, thickness: float) -> void:

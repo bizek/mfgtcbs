@@ -82,23 +82,23 @@ static func _abyssal_slam_stance_machine() -> AbilityDefinition:
 	tel_slam.shape = "circle"
 	tel_slam.anchor = "target_position"
 	tel_slam.radius = 100.0
-	tel_slam.duration = 1.0
+	tel_slam.duration = 1.1
 	tel_slam.color = COLOR_VOID
 	tel_slam.telegraph_id = "heart_slam"
 
 	var slam_windup := ChoreographyPhase.new()
 	slam_windup.animation = "attack"
-	slam_windup.telegraph_speed_scale = 0.5
+	slam_windup.telegraph_speed_scale = 0.45
 	slam_windup.effects = [tel_slam]
 	slam_windup.hit_frame = -1
 	slam_windup.exit_type = "wait"
-	slam_windup.wait_duration = 1.0
+	slam_windup.wait_duration = 1.1
 	slam_windup.default_next = 2
 
 	var slam_dmg := AreaDamageEffect.new()
 	slam_dmg.damage_type = "Void"
 	slam_dmg.base_damage = 33.0
-	slam_dmg.aoe_radius = 100.0
+	slam_dmg.telegraph_id = tel_slam.telegraph_id
 
 	var slam_hit := ChoreographyPhase.new()
 	slam_hit.effects = [slam_dmg]
@@ -108,12 +108,10 @@ static func _abyssal_slam_stance_machine() -> AbilityDefinition:
 	slam_hit.default_next = -1
 
 	## ── Tidal Sweep (enraged, phases 3–4) ────────────────────────────────────
-	## Visual is a cone telegraph for thematic direction; the actual hit is a
-	## larger radial slam around the boss. v1 approximation — cone-shaped
-	## damage would need a sector test in AreaDamageEffect.
+	## Aimed once, when the cone appears, and it hits exactly the cone: step out of it sideways.
 	var tel_sweep := SpawnTelegraphEffect.new()
 	tel_sweep.shape = "cone"
-	tel_sweep.anchor = "source_forward_line"
+	tel_sweep.anchor = "source_forward_locked"
 	tel_sweep.length = 170.0
 	tel_sweep.cone_angle_deg = 70.0
 	tel_sweep.duration = 0.9
@@ -132,7 +130,7 @@ static func _abyssal_slam_stance_machine() -> AbilityDefinition:
 	var sweep_dmg := AreaDamageEffect.new()
 	sweep_dmg.damage_type = "Void"
 	sweep_dmg.base_damage = 27.0
-	sweep_dmg.aoe_radius = 150.0
+	sweep_dmg.telegraph_id = tel_sweep.telegraph_id
 
 	var sweep_hit := ChoreographyPhase.new()
 	sweep_hit.effects = [sweep_dmg]

@@ -63,7 +63,7 @@ static func _lance_thrust() -> AbilityDefinition:
 	var thrust := AreaDamageEffect.new()
 	thrust.damage_type = "Physical"
 	thrust.base_damage = 32.0
-	thrust.aoe_radius = 62.0
+	thrust.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [thrust]
@@ -96,24 +96,24 @@ static func _trample() -> AbilityDefinition:
 	telegraph.shape = "ring"
 	telegraph.anchor = "source_position"
 	telegraph.radius = 140.0
-	telegraph.duration = 0.95
+	telegraph.duration = 1.6   ## enough to get out from right beside it (boss guide)
 	telegraph.color = Color(0.66, 0.52, 0.80, 0.55)
 	telegraph.fill_build_up = true
 	telegraph.telegraph_id = "centaur_trample"
 
 	var windup := ChoreographyPhase.new()
 	windup.animation = "attack"
-	windup.telegraph_speed_scale = 0.4
+	windup.telegraph_speed_scale = 0.24
 	windup.effects = [telegraph]
 	windup.hit_frame = -1
 	windup.exit_type = "wait"
-	windup.wait_duration = 0.95
+	windup.wait_duration = 1.6
 	windup.default_next = 1
 
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Physical"
 	burst.base_damage = 36.0
-	burst.aoe_radius = 140.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]

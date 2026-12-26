@@ -77,7 +77,7 @@ static func _cleaving_arc() -> AbilityDefinition:
 	var cleave := AreaDamageEffect.new()
 	cleave.damage_type = "Physical"
 	cleave.base_damage = 42.0
-	cleave.aoe_radius = 68.0
+	cleave.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [cleave]
@@ -128,7 +128,7 @@ static func _breach() -> AbilityDefinition:
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Void"
 	burst.base_damage = 54.0
-	burst.aoe_radius = 92.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]
@@ -163,24 +163,24 @@ static func _warcry() -> AbilityDefinition:
 	telegraph.shape = "ring"
 	telegraph.anchor = "source_position"
 	telegraph.radius = 200.0
-	telegraph.duration = 1.5
+	telegraph.duration = 2.9   ## enough to get out from right beside it (boss guide)
 	telegraph.color = Color(0.84, 0.80, 0.90, 0.5)
 	telegraph.fill_build_up = true
 	telegraph.telegraph_id = "pale_warcry"
 
 	var windup := ChoreographyPhase.new()
 	windup.animation = "attack"
-	windup.telegraph_speed_scale = 0.3
+	windup.telegraph_speed_scale = 0.155
 	windup.effects = [telegraph]
 	windup.hit_frame = -1
 	windup.exit_type = "wait"
-	windup.wait_duration = 1.5
+	windup.wait_duration = 2.9
 	windup.default_next = 1
 
 	var burst := AreaDamageEffect.new()
 	burst.damage_type = "Physical"
 	burst.base_damage = 60.0
-	burst.aoe_radius = 200.0
+	burst.telegraph_id = telegraph.telegraph_id
 
 	var hit := ChoreographyPhase.new()
 	hit.effects = [burst]

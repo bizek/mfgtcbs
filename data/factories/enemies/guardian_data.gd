@@ -32,6 +32,7 @@ static func _create_guardian_slam(base_damage: float) -> AbilityDefinition:
 	slam_dmg.damage_type = "Physical"
 	slam_dmg.base_damage = base_damage * 1.5
 	slam_dmg.aoe_radius = 40.0
+	slam_dmg.around_self = true
 
 	var zone_tick := DealDamageEffect.new()
 	zone_tick.damage_type = "Void"

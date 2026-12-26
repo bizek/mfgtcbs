@@ -1090,6 +1090,8 @@ func _on_health_died(_entity: Node2D) -> void:
 	## death can arrive mid-physics-callback).
 	set_deferred("collision_layer", 0)
 	set_deferred("collision_mask", 0)
+	if combat_manager and combat_manager.get("telegraph_manager"):
+		combat_manager.telegraph_manager.cleanup_entity(self)   ## its slam is not coming any more
 	if trigger_component:
 		trigger_component.cleanup()
 

@@ -67,7 +67,7 @@ static func _tremor_slam() -> AbilityDefinition:
 	var slam_dmg := AreaDamageEffect.new()
 	slam_dmg.damage_type = "Physical"
 	slam_dmg.base_damage = 21.0
-	slam_dmg.aoe_radius = 80.0
+	slam_dmg.telegraph_id = telegraph.telegraph_id
 
 	var debris_tick := DealDamageEffect.new()
 	debris_tick.damage_type = "Void"
