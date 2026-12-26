@@ -165,6 +165,12 @@ whole sets against each other) under a different one.
 
 F10 (Animation Lab) and F1 (debug panel) work in here too.
 
+**Dying:** the report of what killed you comes up and the panel gets out of its way (F11 shows it).
+**Revive** gets you up where you fell, with full health and without debuffs. Level and picks stay.
+
+**Leaving:** Esc → Leave Training Room, back to the main menu. A visit is no run: nothing goes into
+the records, not even dying in there.
+
 ---
 
 ## Animation Lab (F10)

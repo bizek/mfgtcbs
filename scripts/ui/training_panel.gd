@@ -7,7 +7,7 @@ extends CanvasLayer
 ## needed to test one channel — and Reckoning couldn't be tested at all, because its own tick
 ## damage killed everything before the dome could soak a hit.
 ##
-## Controls (panel is always visible here; F11 hides it):
+## Controls (panel is always visible here, except on the report after a death; F11 toggles it):
 ##   CLASS ◀ ▶     swap character live — sprite, kit, weapon, passives all rebuild
 ##   DUMMIES       respawn the stationary row (they never die: HP tops back up)
 ##   HIT BACK      dummies deal contact damage — the only way to charge Guard / Reckoning
@@ -97,6 +97,9 @@ func _ready() -> void:
 	_char_ids = CharacterData.ALL.keys()
 	_build_panel()
 	EventBus.on_hit_dealt.connect(_on_hit_dealt)
+	## It would cover the report of what killed the player.
+	GameManager.run_failed.connect(hide.unbind(1))
+	GameManager.player_revived.connect(show)
 
 
 func setup(player: Node2D, arena: Node2D) -> void:
@@ -145,7 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match event.keycode:
 		KEY_F11:
-			_panel.visible = not _panel.visible
+			_panel.visible = not _panel.is_visible_in_tree()
+			show()   ## a death hides the whole layer, not the panel
 		KEY_BRACKETLEFT:
 			_cycle_take(-1)
 		KEY_BRACKETRIGHT:

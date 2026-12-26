@@ -32,6 +32,7 @@ signal phase_timer_updated(time_remaining: float)
 signal extraction_window_opened
 signal extraction_window_closed
 signal player_died
+signal player_revived   ## Revive on the Training Room's end screen
 ## "the run ended without extracting" — death OR abandon. Anything that just needs to tear a run
 ## down (stop the music, interrupt an extraction channel, finalize the run report, close the
 ## first-run overlay, show the results screen) listens HERE, not to player_died, so abandoning
@@ -396,6 +397,18 @@ func abandon_run() -> void:
 	run_failed.emit(true)
 
 
+## The way out of the Training Room (pause menu). That was no run, so there is no end screen and
+## nothing is recorded.
+func leave_training() -> void:
+	_settle_lost_run()
+
+
+## Revive on the Training Room's end screen: the visit goes on where the player fell.
+func revive_player() -> void:
+	current_state = GameState.RUN_ACTIVE
+	player_revived.emit()
+
+
 ## Shared teardown for a run that ends without extracting. Loot is settled by whichever end screen
 ## responds to the signal; this owns the state flip and the mid-run inventory rollback.
 func _settle_lost_run() -> void:
@@ -403,7 +416,7 @@ func _settle_lost_run() -> void:
 		ProgressionManager.run_stats["deepest_phase"] = phase_number
 	current_state = GameState.GAME_OVER
 
-	var _insured := insured_item
+	var _insured := "" if training_mode else insured_item   ## finds from the Training Room are never kept
 	var has_insurance: bool = not _insured.is_empty() \
 			and ProgressionManager.has_upgrade("insurance_license")
 

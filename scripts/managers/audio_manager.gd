@@ -148,6 +148,7 @@ func _connect_signals() -> void:
 
 	# Run lifecycle (GameManager)
 	GameManager.run_started.connect(_on_run_started)
+	GameManager.player_revived.connect(_on_run_started)   ## the death faded the music out
 	GameManager.final_boss_spawned.connect(_on_final_boss_spawned)
 	GameManager.final_boss_defeated.connect(_on_final_boss_defeated)
 	## Both endings stop the music — abandoning shouldn't leave combat music running into the hub.

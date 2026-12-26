@@ -34,9 +34,8 @@ const ReportView := preload("res://scripts/ui/run_report_view.gd")
 
 
 ## m5x7 is 16px-native: one design pixel equals one screen pixel only at 16 and its integer
-## multiples. Title at 32, everything else at 16, nothing in between.
+## multiples. Title at 32, everything else at the theme's 16, nothing in between.
 const TITLE_SIZE: int = 32
-const BODY_SIZE: int  = 16
 
 const SCROLL_SPEED: float = 220.0  ## px/s for stick/D-pad scrolling
 
@@ -46,13 +45,31 @@ const SCROLL_SPEED: float = 220.0  ## px/s for stick/D-pad scrolling
 const SALVAGE_RATE: float = 0.25
 
 var _scroll: ScrollContainer = null
+var _revive_button: Button = null   ## only in the Training Room
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
+	title_label.add_theme_font_size_override("font_size", TITLE_SIZE)
 	restart_button.pressed.connect(_on_return_to_hub)
 	GameManager.run_failed.connect(_show_lost_run)
+	if GameManager.training_mode:
+		_add_revive_button()
+
+
+## Dying in the Training Room ends no run, so there the player can get up again. The button sits beside
+## Return to Hub, not above it, because up and down scroll the report.
+func _add_revive_button() -> void:
+	var row := HBoxContainer.new()
+	$VBox.add_child(row)
+	_revive_button = Button.new()
+	_revive_button.text = "Revive"
+	_revive_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_revive_button.pressed.connect(_on_revive)
+	row.add_child(_revive_button)
+	restart_button.reparent(row)
+	restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _process(delta: float) -> void:
@@ -93,22 +110,26 @@ func _show_lost_run(abandoned: bool) -> void:
 	_scroll = ReportView.make_scroll()
 	var lv: VBoxContainer = _scroll.get_node("Body")
 	$VBox.add_child(_scroll)
-	$VBox.move_child(_scroll, restart_button.get_index())
+	$VBox.move_child(_scroll, -2)   ## right above the buttons
 
 	if not abandoned:
 		_build_killed_by(lv, summary)
 	ReportView.taken_breakdown(lv, summary)
 	ReportView.combat_section(lv, summary)
 	ReportView.dealt_breakdown(lv, summary)
-	_build_haul_section(lv, loot_value)
+	if not GameManager.training_mode:
+		_build_haul_section(lv, loot_value)
 
 	restart_button.text = "Return to Hub"
 	visible = true
-	restart_button.grab_focus.call_deferred()
+	(_revive_button if _revive_button else restart_button).grab_focus.call_deferred()
 	## Deferred because the ScrollContainer has no final content height until the next layout
 	## pass — setting it now clamps against a stale max and leaves the view part-scrolled.
 	_reset_scroll.call_deferred()
 
+	## Dying in the Training Room shows the report too, but that was no run: nothing is recorded.
+	if GameManager.training_mode:
+		return
 	var levels_gained: int = _get_player_level() - 1
 	if abandoned:
 		ProgressionManager.record_abandon(loot_value, GameManager.kills, GameManager.phase_number, levels_gained)
@@ -176,6 +197,11 @@ func _get_player_level() -> int:
 	if player:
 		return player.level
 	return 1
+
+
+func _on_revive() -> void:
+	visible = false
+	GameManager.revive_player()
 
 
 func _on_return_to_hub() -> void:

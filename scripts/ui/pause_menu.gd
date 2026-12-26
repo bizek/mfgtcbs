@@ -1,8 +1,8 @@
 extends CanvasLayer
 
 
-## PauseMenu — ESC / controller Start opens/closes. Shows Resume, Settings, Abandon Run,
-## and (in debug mode) the Debug Panel toggle.
+## PauseMenu — ESC / controller Start opens/closes. Shows Resume, Settings, Abandon Run (in the
+## Training Room: Leave Training Room), and (in debug mode) the Debug Panel toggle.
 ## process_mode = ALWAYS so it runs while tree is paused.
 
 const SettingsPanelScript := preload("res://scripts/ui/settings_panel.gd")
@@ -121,19 +121,26 @@ func _build_menu() -> void:
 	UINav.apply_focus_ring(settings_btn)
 	vbox.add_child(settings_btn)
 
-	## Abandon Run — leave a descent early and settle it like a death (Ben 2026-08-01). Red so it
-	## never reads as a neutral option, and armed by a second press (see _on_abandon_pressed).
-	var abandon_btn := Button.new()
-	abandon_btn.text = "Abandon Run"
-	## The Grim sheet carries five button palettes; this is the one they exist for.
-	## Red text on a brown plate said "danger" only in the label — the plate itself
-	## now says it too, before the word is read.
-	abandon_btn.theme_type_variation = &"DangerButton"
-	abandon_btn.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
-	abandon_btn.pressed.connect(_on_abandon_pressed)
-	UINav.apply_focus_ring(abandon_btn)
-	vbox.add_child(abandon_btn)
-	_abandon_btn = abandon_btn
+	if GameManager.training_mode:
+		var leave_btn := Button.new()
+		leave_btn.text = "Leave Training Room"
+		leave_btn.pressed.connect(_on_leave_training)
+		UINav.apply_focus_ring(leave_btn)
+		vbox.add_child(leave_btn)
+	else:
+		## Abandon Run — leave a descent early and settle it like a death (Ben 2026-08-01). Red so it
+		## never reads as a neutral option, and armed by a second press (see _on_abandon_pressed).
+		var abandon_btn := Button.new()
+		abandon_btn.text = "Abandon Run"
+		## The Grim sheet carries five button palettes; this is the one they exist for.
+		## Red text on a brown plate said "danger" only in the label — the plate itself
+		## now says it too, before the word is read.
+		abandon_btn.theme_type_variation = &"DangerButton"
+		abandon_btn.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
+		abandon_btn.pressed.connect(_on_abandon_pressed)
+		UINav.apply_focus_ring(abandon_btn)
+		vbox.add_child(abandon_btn)
+		_abandon_btn = abandon_btn
 
 	## Debug panel button (only if debug mode)
 	if GameManager.debug_mode:
@@ -172,6 +179,17 @@ func _disarm_abandon() -> void:
 	_abandon_armed = false
 	if _abandon_btn:
 		_abandon_btn.text = "Abandon Run"
+
+
+## One press, unlike Abandon Run: there is no haul to lose in the Training Room.
+func _on_leave_training() -> void:
+	## A scene change is refused during a fade, and then the room would be shut down with nobody leaving.
+	if SceneTransition._busy:
+		return
+	AudioManager.play_ui("sfx_ui_click")
+	AudioManager.stop_channel_loop()   ## a held ability's sound: the player who would stop it is paused
+	GameManager.leave_training()
+	SceneTransition.change_scene("res://scenes/main_menu.tscn")
 
 
 func _toggle_debug_panel() -> void:

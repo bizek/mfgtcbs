@@ -9,7 +9,8 @@ extends Node
 ## collecting is unconditional. See get_summary().
 ##
 ## Listens to existing GameManager/EventBus/player signals — no new gameplay signals were added.
-## Writes user://run_report_<timestamp>.json on run end (death or extraction) in debug builds.
+## Writes user://run_report_<timestamp>.json on run end (death or extraction) in debug builds,
+## except in the Training Room.
 
 var _player: Node2D = null
 var _depth_tracker: DepthTracker = null
@@ -314,8 +315,9 @@ func _finalize(outcome: String) -> void:
 	_close_current_block()
 	_capture_depth()
 
-	## The results screen is always fed; only the telemetry dump below is debug-gated.
-	if not GameManager.debug_mode:
+	## The results screen is always fed; only the telemetry dump below is debug-gated. Dying in the
+	## Training Room is no run and would skew the balance data, so it leaves no dump.
+	if not GameManager.debug_mode or GameManager.training_mode:
 		return
 
 	var report: Dictionary = {

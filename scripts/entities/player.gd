@@ -744,6 +744,7 @@ func _ready() -> void:
 	# Void instability debuff: auto-apply void_touched at high instability
 	GameManager.instability_changed.connect(_on_instability_changed)
 	GameManager.phase_started.connect(_on_phase_started)
+	GameManager.player_revived.connect(_on_revived)
 
 
 func _setup_components() -> void:
@@ -5680,8 +5681,6 @@ func _on_health_died(_entity: Node2D) -> void:
 	_is_dying = true
 	if choreography_runner and choreography_runner.is_running():
 		choreography_runner.interrupt()
-	if trigger_component:
-		trigger_component.cleanup()
 	if _hit_flash_tween and _hit_flash_tween.is_valid():
 		_hit_flash_tween.kill()
 		_hit_flash_tween = null
@@ -5696,6 +5695,19 @@ func _on_health_died(_entity: Node2D) -> void:
 	EventBus.on_death.emit(self)
 	died.emit()
 	GameManager.on_player_died()
+
+
+## Revive in the Training Room: puts back what the death took. Level, picks and buffs outlast it, and
+## the buffs' triggers do too (TriggerComponent ignores the dead). Debuffs go.
+func _on_revived() -> void:
+	is_alive = true
+	_is_dying = false
+	status_effect_component.cleanse(0, "negative")
+	if _weapon_data.get("behavior") == "orbit":
+		_setup_orbit_orbs()
+	health.is_dead = false
+	health.setup(health.max_hp)
+	_iframes_timer = IFRAME_DURATION
 
 
 func reset_stats() -> void:
