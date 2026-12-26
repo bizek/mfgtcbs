@@ -367,6 +367,9 @@ static func _bake_difficulty(edits: Dictionary, touched: Dictionary, path: Strin
 	if key.begins_with("hp_mult_"):
 		return _bake_array_slot(edits, touched, SPAWN_MANAGER, "PHASE_HP_MULT",
 				int(key.trim_prefix("hp_mult_")), value)
+	if key.begins_with("dmg_mult_"):
+		return _bake_array_slot(edits, touched, SPAWN_MANAGER, "PHASE_DMG_MULT",
+				int(key.trim_prefix("dmg_mult_")), value)
 	if key.begins_with("spawn_mult_"):
 		return _bake_array_slot(edits, touched, SPAWN_MANAGER, "PHASE_SPAWN_MULT",
 				int(key.trim_prefix("spawn_mult_")), value)

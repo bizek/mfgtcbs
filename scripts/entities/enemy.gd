@@ -60,6 +60,9 @@ var health_orb_scene: PackedScene
 
 var _contact_damage_timer: float = 0.0
 const CONTACT_DAMAGE_INTERVAL: float = 0.8
+## Turns contact_damage into what this enemy does to OTHER enemies (void burst, charmed strikes).
+## Their health climbs with the difficulty, so that damage does too; a touch on the player does not.
+var _infighting_mult: float = 1.0
 
 @onready var sprite: AnimatedSprite2D = $Sprite
 @onready var hurtbox: Area2D = $Hurtbox
@@ -839,7 +842,7 @@ func _process_charmed(delta: float) -> void:
 			if _charm_strike_cd <= 0.0:
 				_charm_strike_cd = CHARM_STRIKE_COOLDOWN
 				var hit := DamageCalculator.calculate_raw_hit(
-					self, target, contact_damage * 1.5, "Physical", null,
+					self, target, contact_damage * _infighting_mult * 1.5, "Physical", null,
 					combat_manager.rng if combat_manager else null)
 				if not hit.is_dodged:
 					target.take_damage(hit)
@@ -1010,11 +1013,17 @@ func _apply_contact_knockback(target: Node2D) -> void:
 	apply_knockback_from_hit(self, target, 160.0)
 
 
-func apply_difficulty_scaling(difficulty: float) -> void:
+## `difficulty` is the whole climb of the run (clock x instability x the phase's HP multiplier):
+## health takes half of it, speed a tenth. `touch_mult` is what one touch on the player is worth,
+## from the design's damage table. Until 2026-12-23 touch took a share of the climb as well, which
+## made it kill from full health late in a run.
+func apply_difficulty_scaling(difficulty: float, touch_mult: float) -> void:
 	max_hp *= (1.0 + (difficulty - 1.0) * 0.5)
 	health.setup(max_hp)
-	contact_damage *= (1.0 + (difficulty - 1.0) * 0.3)
+	contact_damage *= touch_mult
 	base_move_speed *= (1.0 + (difficulty - 1.0) * 0.1)
+	## Guarded against zero: a 0 in the balance file must mean harmless, not a broken number.
+	_infighting_mult = (1.0 + (difficulty - 1.0) * 0.3) / maxf(touch_mult, 0.01)
 
 
 func apply_elite_modifier() -> void:
@@ -1177,7 +1186,7 @@ func _exploding_death() -> void:
 
 func _void_explosion() -> void:
 	const VOID_RADIUS: float = 80.0
-	var dmg: float = contact_damage * 2.0
+	var dmg: float = contact_damage * _infighting_mult * 2.0
 	for other in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(other) or other == self:
 			continue

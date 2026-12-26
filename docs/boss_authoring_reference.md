@@ -141,7 +141,7 @@ Source: [`data/factories/enemies/heart_of_the_deep_data.gd`](../data/factories/e
 | Stat | Value | Why |
 |------|-------|-----|
 | `max_hp` | 1600 | Roughly 4× a Phase 5 Brute. Long enough for phase transitions to feel earned, short enough to die in ~45 s with a good build. |
-| `contact_damage` | 18 | High — being cornered is punished. |
+| `contact_damage` | 18 | High — being cornered is punished. The phase table doubles it for a final boss, so a touch costs 36. |
 | `move_speed` | 13 px/s | Very slow. It is a presence, not a chaser. Positioning mistakes matter more than reaction time. |
 | `base_armor` | 10 | Modest damage reduction. Does not invalidate burst builds. |
 | `knockback_multiplier` | 0.0 | Immune. Preventing knockback means players can't kite it with hit-and-run physics. |

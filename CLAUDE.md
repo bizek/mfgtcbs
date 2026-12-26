@@ -177,7 +177,7 @@ Consequences for any future work on balance-adjacent code:
   (collision shapes) · `player._load_combo` via `BalanceChain.apply` (combo phases) ·
   `EnemyRegistry.apply_balance_overrides` (all 24 factories, one seam) ·
   `GameManager.phase_duration_for/scale_period/scale_rate` and
-  `EnemySpawnManager._hp_mult/_spawn_mult/apply_balance_overrides` (difficulty).
+  `EnemySpawnManager._hp_mult/_dmg_mult/_spawn_mult/apply_balance_overrides` (difficulty).
 - **`BalanceChain` owns phase addressing for BOTH the registry and the applier.** They must
   compute the same address or an override ships inert. Do not re-derive it in a third place.
 - **A tunable that something downstream overwrites is worse than no tunable.** Five stats

@@ -33,7 +33,7 @@ add a 13th character or a 25th enemy and it appears with no edit to the tool:
 | **COMBOS** | Every phase of every kit's light / heavy / channel graph and Q/E skills: cancel window, hit frame, telegraph speed, AoE damage / radius / forward offset, projectile count / speed / pierce / range, ground-zone radius / duration / tick, heals, shields |
 | **WEAPONS** | All 42: damage, attack speed, projectile speed / lifetime / count / spread, AoE, mod slots, drop weight |
 | **ENEMIES** | All 71: HP, contact damage, move speed, armor, XP, drop chance, aggro / engage / preferred range, retarget and attack intervals, knockback taken |
-| **DIFFICULTY** | Phase durations, the difficulty ramp, per-phase HP and spawn multipliers, the enemy cap (each level plays with its `crowd_scale` share of it) |
+| **DIFFICULTY** | Phase durations, the difficulty ramp, per-phase HP, touch-damage and spawn multipliers, the enemy cap (each level plays with its `crowd_scale` share of it) |
 
 ### How a change reaches the game
 
@@ -112,9 +112,10 @@ override file avoids slowly filling with lies about what is tuned.
   computed at kit-build time from the equipped weapon. Overriding a phase's damage therefore
   *pins* that hit to a fixed number and it stops tracking the weapon. To move a kit's damage
   while keeping the weapon relationship, tune the **weapon**, or the player's `damage` stat.
-- **`PHASE_DMG_MULT` is dead.** `enemy_spawn_manager.gd` declares it and nothing reads it —
-  enemy *damage* does not scale per phase today, only HP does. There is deliberately no tuner
-  for it; a control for a dead constant would silently do nothing.
+- **Touch damage and health are tuned apart.** A touch costs the enemy's Contact Damage times the
+  phase's `Touch x` (DIFFICULTY → ENEMY SCALING); `HP x` moves health and, by a small share, speed.
+  Shots and boss slams never scale. Details: `core_framework_decisions.md` → "Wave-Phase Scaling
+  Multipliers".
 
 ### Hotkeys
 

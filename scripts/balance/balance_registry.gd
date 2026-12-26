@@ -694,12 +694,13 @@ static func _difficulty_fields() -> Array[BalanceField]:
 			.ranged(5.0, 400.0, 5.0)
 			.described("Most enemies alive at once in the open; a level plays with its own share of it (crowd_scale in LevelData). Bosses bypass it.")
 			.applied(BalanceField.Apply.LIVE))
-	## PHASE_DMG_MULT is intentionally absent: nothing reads it (enemy damage does not
-	## scale per phase today). A tuner for a dead constant is a control that silently
-	## does nothing, which is the failure this whole layer exists to avoid.
 	var mults: Array = [
-		["hp_mult", "HP x", EnemySpawnManager.PHASE_HP_MULT, "ENEMY SCALING"],
-		["spawn_mult", "Spawn x", EnemySpawnManager.PHASE_SPAWN_MULT, "ENEMY SCALING"],
+		["hp_mult", "HP x", EnemySpawnManager.PHASE_HP_MULT, "ENEMY SCALING",
+				"Goes into the difficulty of every enemy spawned in phase %d: health takes half of it, speed a tenth."],
+		["dmg_mult", "Touch x", EnemySpawnManager.PHASE_DMG_MULT, "ENEMY SCALING",
+				"What touching an enemy spawned in phase %d costs, times its contact damage. Shots and slams don't scale."],
+		["spawn_mult", "Spawn x", EnemySpawnManager.PHASE_SPAWN_MULT, "ENEMY SCALING",
+				"Multiplier on how many enemies each wave brings in phase %d."],
 	]
 	for row: Array in mults:
 		var key: String = row[0]
@@ -709,7 +710,7 @@ static func _difficulty_fields() -> Array[BalanceField]:
 			out.append(BalanceField.make(BalanceOverrides.difficulty_path("%s_%d" % [key, i]),
 					"P%d %s" % [i + 1, label], float(arr[i]), str(row[3]))
 					.ranged(0.1, 30.0, 0.1)
-					.described("Multiplier applied to every enemy spawned in phase %d." % (i + 1), "x")
+					.described(str(row[4]) % (i + 1), "x")
 					.applied(BalanceField.Apply.LIVE))
 	return out
 

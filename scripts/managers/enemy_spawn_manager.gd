@@ -283,7 +283,7 @@ func _spawn_from_def(enemy_id: String, scene: PackedScene, pos: Vector2,
 		enemy.setup_from_enemy_def(def)
 	enemy.global_position = pos
 	if enemy.has_method("apply_difficulty_scaling"):
-		enemy.apply_difficulty_scaling(difficulty)
+		enemy.apply_difficulty_scaling(difficulty, _get_touch_multiplier())
 	if can_be_elite and randf() < _get_elite_chance():
 		if enemy.has_method("apply_elite_modifier"):
 			enemy.apply_elite_modifier()
@@ -402,7 +402,7 @@ func _spawn_boss_bypass_cap(enemy_id: String, scene: PackedScene, pos: Vector2) 
 	enemy.global_position = _nearest_valid_spawn(pos)
 	var difficulty: float = _get_effective_difficulty()
 	if enemy.has_method("apply_difficulty_scaling"):
-		enemy.apply_difficulty_scaling(difficulty)
+		enemy.apply_difficulty_scaling(difficulty, _get_touch_multiplier())
 	get_tree().current_scene.add_child(enemy)
 	active_enemies += 1
 	enemy_spawned.emit(enemy)
@@ -584,22 +584,34 @@ func _get_scene_for_id(enemy_id: String) -> PackedScene:
 
 ## ── Difficulty helper ────────────────────────────────────────────────────────
 
+## The phase's HP multiplier is in here, and enemy.apply_difficulty_scaling takes a share of the
+## result for speed as well, so speed climbs with the HP curve too: nearly three times its base
+## value at the end of an 8 minute run. Touch damage has its own rule below.
 func _get_effective_difficulty() -> float:
 	var phase_idx: int = clampi(GameManager.get_effective_phase() - 1, 0, 4)
 	return GameManager.difficulty_multiplier * GameManager.get_instability_multiplier() * _hp_mult(phase_idx)
 
 
+## What one touch on the player is worth: the design's damage table for the phase, times the
+## instability bonus on all stats (docs/core_framework_decisions.md, "Enemy Stat Scaling"). The clock
+## stays out of it on purpose. Shots and slams never scale.
+func _get_touch_multiplier() -> float:
+	var phase_idx: int = clampi(GameManager.get_effective_phase() - 1, 0, 4)
+	return _dmg_mult(phase_idx) * GameManager.get_instability_multiplier()
+
+
 ## ── Balance-override accessors ───────────────────────────────────────────────
 ## The PHASE_* constants are the shipped curve; the run reads it through here so the Unit
 ## Editor's DIFFICULTY section reaches it.
-##
-## PHASE_DMG_MULT deliberately has no accessor: nothing in the game reads it. Enemy damage
-## does not scale per phase today, only HP does. Exposing a tuner for a dead constant would
-## ship a control that silently does nothing — the exact failure this layer exists to avoid.
 
 func _hp_mult(phase_idx: int) -> float:
 	var i: int = clampi(phase_idx, 0, PHASE_HP_MULT.size() - 1)
 	return BalanceOverrides.difficulty("hp_mult_%d" % i, float(PHASE_HP_MULT[i]))
+
+
+func _dmg_mult(phase_idx: int) -> float:
+	var i: int = clampi(phase_idx, 0, PHASE_DMG_MULT.size() - 1)
+	return BalanceOverrides.difficulty("dmg_mult_%d" % i, float(PHASE_DMG_MULT[i]))
 
 
 func _spawn_mult(phase_idx: int) -> float:

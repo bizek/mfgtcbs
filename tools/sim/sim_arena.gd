@@ -29,10 +29,13 @@ const PRESSURE_SPAWN_EVERY: int = 24          ## frames between spawns while und
 const PRESSURE_START: int = 4
 const PRESSURE_GROWTH_S: float = 5.0          ## +1 to the target alive count every N seconds
 const PRESSURE_CAP: int = 30
-## +1.0 difficulty every N seconds: at 150s that is 11x, i.e. enemies at 6x HP, 4x contact damage,
-## 2x speed (enemy.apply_difficulty_scaling). Steep on purpose: a level-1 kit goes down several
-## times inside the window, so "lives spent" has a range to discriminate in.
+## +1.0 difficulty every N seconds: at 150s that is 11x, i.e. enemies at 6x HP and 2x speed
+## (enemy.apply_difficulty_scaling), and 4x contact damage from the share below. Steep on purpose: a
+## level-1 kit goes down several times inside the window, so "lives spent" has a range to discriminate in.
 const PRESSURE_RAMP_S: float = 15.0
+## Contact damage takes this share of the difficulty. In a run it follows the phase table instead, but
+## the phase stands still in here, so without a ramp of its own a kit would stop dying and tell us nothing.
+const PRESSURE_TOUCH_SHARE: float = 0.3
 ## Horde: a new pack lands when this many (or fewer) of the last one are still standing.
 const HORDE_REFILL_AT: int = 2
 const HORDE_PACK_DIST: float = 130.0
@@ -187,7 +190,8 @@ func tick(frame: int) -> void:
 			var t: float = frame / 60.0
 			## Difficulty ramps on the same seam the real run clock uses (difficulty_multiplier →
 			## _get_effective_difficulty → enemy.apply_difficulty_scaling), so late spawns carry
-			## more HP, contact damage and speed exactly as they would deeper in a run.
+			## more HP and speed exactly as they would deeper in a run. Contact damage has the
+			## arena's own ramp (PRESSURE_TOUCH_SHARE, in _spawn_chaser).
 			GameManager.difficulty_multiplier = 1.0 + t / PRESSURE_RAMP_S
 			var want: int = mini(PRESSURE_START + int(t / PRESSURE_GROWTH_S), PRESSURE_CAP)
 			if _chasers.size() < want and frame % PRESSURE_SPAWN_EVERY == 0:
@@ -233,6 +237,7 @@ func _spawn_chaser(enemy_id: String, hp: float) -> bool:
 		return false
 	e.xp_value = 0.0
 	e.health_drop_chance = 0.0
+	e.contact_damage *= 1.0 + (GameManager.difficulty_multiplier - 1.0) * PRESSURE_TOUCH_SHARE
 	if hp > 0.0:
 		e.max_hp = hp
 		if e.health:

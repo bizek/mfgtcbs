@@ -10,7 +10,7 @@
 > | Character stats & roster | ✅ live (12 characters, post-pacing-rebalance speeds) |
 > | Phase timing & names | ✅ live (`GameManager.PHASE_DURATIONS`) |
 > | Extraction window | ✅ live (18s) |
-> | Enemy phase scaling | ✅ live (HP/DMG/SPAWN multipliers match) |
+> | Enemy phase scaling | ✅ live (HP/DMG/SPAWN multipliers match); speed climbs along, see the note under the table |
 > | Instability tiers & bonuses | ✅ live (`LootTables.INSTABILITY_TIERS`) |
 > | Instability per loot item | ✅ live (`LootTables.RARITY_INSTABILITY`) |
 > | Enemy cap | ✅ live (90 in the open; a level plays with a share of it) |
@@ -228,11 +228,30 @@ Enemy stats scale with each wave-phase within a biome. Source: `scripts/managers
 | Wave-Phase 4 | 4.0x | 1.7x | 1.8x |
 | Wave-Phase 5 | 6.0x | 2.0x | 2.2x |
 
-*HP multipliers match the original design exactly. Damage multipliers were tuned down from the prototype values. The "Speed Multiplier" column from the prototype has been replaced by Spawn Rate Multiplier (`PHASE_SPAWN_MULT` in code) — per-phase enemy move-speed scaling is not currently implemented.*
+*HP multipliers match the original design exactly. Damage multipliers were tuned down from the prototype values. The "Speed Multiplier" column from the prototype has been replaced by Spawn Rate Multiplier (`PHASE_SPAWN_MULT` in code).*
+
+> **How the game applies this (since 2026-12-23).** One touch costs the enemy's `contact_damage` × the
+> Damage Multiplier above × the instability bonus (`EnemySpawnManager._get_touch_multiplier()`), and an elite
+> hits 1.5 times as hard. The clock plays no part in it. Projectiles and boss slams use their base values
+> throughout.
+>
+> Health and speed follow another number, `_get_effective_difficulty()`: time difficulty × instability × the
+> HP Multiplier. Health takes half of it (`× (1 + (d − 1) × 0.5)`) and speed a tenth (`× (1 + (d − 1) × 0.1)`),
+> so enemies do get faster although this table has no column for it: 2.8 times their base speed in phase 5 of
+> an 8-minute run.
+>
+> With 100 health, one touch can still kill from full only in phase 5 of the last two biomes and with a lot of
+> loot in the bag: the Threshold's troll from instability 71, its abomination and the Nightmare's heavy from 121.
+> The Spark, the Whisper (70 health) and the Scavenger (80) also die to one touch of that troll in a calm run.
+>
+> **Kept for a hard mode:** until that date touch damage took a share of `d`, the same number, as well:
+> `× (1 + (d − 1) × 0.3)`. That was ×1.1 / 1.5 / 2.4 / 3.9 / 6.4 in phases 1–5 of an 8-minute run and more in a
+> slower one, and most phase-5 touches in the three later biomes killed a 100-health character from full.
+> Ben chose the table for normal runs.
 
 **Example: Brute in Wave-Phase 4**
 - HP: 80 × 4.0 = 320
-- Damage: 15 × 1.7 = 22.5
+- Damage: 15 × 1.7 = 25.5
 - Armor: 5 (doesn't scale — player damage outscales armor naturally)
 
 This feels like a significant threat that requires a developed build to handle efficiently.
@@ -251,7 +270,7 @@ absolute instability points, *not* percentages; an earlier revision of this tabl
 | CRITICAL | 121+ | +50% all stats | +20% elite rate | Oppressive. Hazards intensify. Spawn rate +20%. |
 
 Applied via `GameManager.get_instability_multiplier()` → `1.0 + tier.stat_bonus`, which
-`EnemySpawnManager` folds into enemy HP alongside the phase multiplier. The Cursed starts every run
+`EnemySpawnManager` folds into enemy HP and touch damage alongside the phase multipliers. The Cursed starts every run
 at 31 (Unsettled) by passive.
 
 **Instability + Phase stacking example: Wave-Phase 4 Brute at Critical Instability**
