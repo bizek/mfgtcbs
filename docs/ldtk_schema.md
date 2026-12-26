@@ -106,22 +106,19 @@ convention that is invisible in any single block and only makes sense across the
 | **Inner / Merchant / Portal** | solid | **open — this is the seam to the block above** | open | **120** = 2×60 |
 
 Only the entry block caps the top. Every other block leaves row 0 open, because that row is the
-join to the block above — cap it and you wall off the descent. Conversely, if the *entry* block
-leaves row 0 open there is nothing above y=0 at all: enemies shove the player straight out of the
-world (measured at y=-17.6 before this was restored), and the camera stays clamped at `limit_top=0`
-while the player drifts off the top of the screen.
+join to the block above — cap it and you wall off the descent.
 
-The bottom row is open on every block, entry included. Nothing physically caps the bottom of the
-stack — the Portal and its exit zone sit ~24px above `total_height`. That asymmetry is the shipped
-behaviour and extraction works, but it has not been probed for whether a player can be pushed
-below the last row.
+The bottom row is open on every block, entry included. The two ends of the finished stack are closed
+by the game itself (`BlockManager._add_edge_caps`, since 2026-09-27): a wall band above the first
+block and below the last. Before that, an entry block with an open row 0 was a hole — enemies shoved
+the player straight out of the world (measured at y=-17.6).
 
 **Known deviations (audited 2026-08-15, all 37 blocks — 35 conform):**
 
 | Block | State | Consequence |
 |---|---|---|
 | `Block_Caves_09_Portal` | void=122, not 120 | Two extra corner cells. Harmless. |
-| `Block_Warp_00_Entry` | void=4860 — the entire block is unpainted, i.e. wholly solid | No walkable ground at all. Long-standing; see the FlowField notes. |
+| `Block_Warp_00_Entry` | void=120, not 199 — row 0 is open (re-checked 2026-12-23) | Harmless: the stack's edge cap closes it. Wholly solid until the Threshold's blocks were compiled (2026-08-16). |
 
 `Block_NMRealm_00_Entry` was the third: it had row 0 open and no `Level_Instructions` at
 all, so it carried both halves of the Catacombs failure into a biome nobody had played.
@@ -260,7 +257,7 @@ Easier to extend, easier to find, and gives Claude one definitive spot to read i
 |---|---|---|
 | `Music_Id` | String | Audio bus key. Empty = biome default. |
 | `Recommended_Player_Level` | Int | For hub UI gating/sorting. Default `1`. |
-| `Tags` | String array | Free-form labels for `/level` routing and meta-progression filters (e.g. `"tutorial"`, `"boss-rush"`, `"shortcut"`). |
+| `Tags` | String array | Free-form labels for `/level` routing and meta-progression filters (e.g. `"tutorial"`, `"boss-rush"`, `"shortcut"`). One label means something to the importer: `"rooms"` marks one whole map of rooms (see `Region`). |
 
 #### Folded singletons (Point fields)
 
@@ -375,7 +372,7 @@ Generic tagged position for systems that need to find specific points. Read by n
 |---|---|---|---|
 | `tag` | `MarkerTag` enum | `LootSpawn` | Categorizes the marker for system lookup. |
 | `id` | String | `""` | Unique key within the level (e.g. `"cinematic_intro_camera"`). |
-| `payload` | Multi-line String | `""` | Free-form data passed to whatever system reads this marker. |
+| `payload` | Multi-line String | `""` | Free-form data passed to whatever system reads this marker. On an `EventTrigger` marker the descent looks for `merchant` and `altar`, and a room map also for `miniboss` (where it stands). |
 
 > No `Decoration` entity exists. Use the `Decoration` **tile layer** (§3) for purely visual props —
 > entities are reserved for things the importer needs to read fields from at runtime.
@@ -404,6 +401,10 @@ Drives spawn rules, extraction availability, camera framing, and boss-room seali
 
 > Regions **must tile the level top-to-bottom with no gaps**. The importer asserts this.
 > Overlapping regions are an error. Use a single `Boss` region per level.
+>
+> **Exception — room maps** (`Tags` contains `"rooms"`): every region is one room, side by side with
+> corridors between them, and the importer skips the tiling check. `block_compiler.py` checks them
+> instead. What each kind does there: `block_sketch_workflow.md` → "Room Maps".
 
 ---
 
@@ -445,7 +446,7 @@ When the importer (TBD) loads a `.ldtkl`, it must:
    - `Boss_Spawn_Pos` + `Boss_Spawn` (id) + `Boss_Intro_Delay` + `Boss_Camera_Zoom` → register with `LevelDirector`; deferred until PreBoss requirements met. Skip if `Boss_Spawn` is empty.
    - `Level_Exit_Pos` + `Next_Level_Id` + `Exit_Transition` → spawn locked exit; `EventBus.boss_killed` listener unlocks it (or unlock immediately if `Boss_Spawn` is empty).
 6. **Iterate the rest of the `Entities` layer:**
-   - `Region` → register rect + kind with `LevelDirector`; enforces top-to-bottom no-gap rule.
+   - `Region` → register rect + kind with `LevelDirector`; enforces top-to-bottom no-gap rule (not on a level tagged `rooms`).
    - `Extraction` → instantiate marker per `kind`. Reject any not inside a `Maze` or `Boss` region.
    - `EnemySpawnZone` → register region with `EnemySpawnManager` with phase/density weights.
    - `Obstacle` → spawn sprite + collider per `kind` and `variant_index`.

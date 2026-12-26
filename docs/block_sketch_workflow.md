@@ -105,8 +105,8 @@ avoid seams, paths, structures, and each other. Change `seed` to reroll placemen
 2. Claude writes `blocks/caves/*.block`, runs `--preview-only`, checks the PNGs itself.
 3. Ben reviews `blocks/previews/*.png`, requests tweaks (line numbers make edits surgical).
 4. Compile for real. Block appears in the LDtk project, ready for the game.
-5. To put it in the descent rotation: add its name to `normal_block_ids` in
-   `scripts/main_arena.gd` (see `BLOCK_COUNT` region ~line 304).
+5. To put it in the descent rotation: add its name to the level's `blocks` → `pool` in
+   `data/factories/level_data.gd`.
 
 ## Crypt Style (`style = crypt`)
 
@@ -199,6 +199,55 @@ cyan and red variants of every terrain piece stacked at a 336px stride.
 - Registers on the Warp world row (worldY = 1542). The 12-block set is authored
   by `tools/gen_warp_blocks.py` rather than by hand — grids this sparse are
   easier to get right from shape primitives than from counting 81×60 characters.
+
+## Room Maps (`layout = rooms`) — on trial
+
+One whole level as a folded map of rooms and corridors, two to three screens wide, instead of a
+stack of 81×60 blocks. There is one so far, the Catacombs' `Map_Crypt_01`. It is undecorated on
+purpose: it exists to find out whether the layout is more fun before anyone dresses it.
+
+The grid is generated, not typed. `tools/gen_crypt_map.py` places rooms, doors and free-standing
+walls by coordinate and writes the `.block`; **edit the layout there**, then:
+
+```bash
+python tools/gen_crypt_map.py
+python tools/block_compiler.py --preview-only blocks/crypt/Map_Crypt_01.block   # look at the PNG
+python tools/block_compiler.py blocks/crypt/Map_Crypt_01.block                  # then the smoke test
+```
+
+Header keys a block does not have (cells are 8px):
+
+```
+layout = rooms
+player_spawn = 31,19                         # cell
+exit = 114,192                               # cell, inside the Boss room
+room = id=Nave kind=Maze rect=62,12,84,46    # cells: x,y,w,h
+marker = tag=Cinematic id=entrance at=31,12  # wall cell right above the floor: draws the doorway
+marker = id=altar payload=altar at=60,86     # also payload=merchant and payload=miniboss
+marker = tag=LootSpawn id=vault at=200,58    # a weapon or mod is waiting here
+spawn_zone = rect=496,96,672,368 phase=Any density=Medium    # PIXELS; one per room that spawns
+```
+
+| Room `kind` | In the game |
+|---|---|
+| `Maze` | A fighting room. Give it a `spawn_zone`. |
+| `Safe` | Entry, vault, merchant. Give it no `spawn_zone`: nothing spawns there, or in corridors, but enemies still follow the player in. |
+| `PreBoss` | The miniboss appears at its marker when the player walks in, and its kill opens the gateway out. At most one. |
+| `Boss` | Exactly one. Holds the exit; the final boss appears when the player walks in. |
+
+What is checked instead of the seam rows: any size, but closed on all four sides (4 rows of wall
+above the floor, 1 column beside, 2 rows below); only `.` `,` `#`; walls between floors at least 3
+rows tall (a cap and two rows of brick); every passage at least 3 tiles wide; all floor reachable
+from `player_spawn`; no overlapping rooms. Doors and corridors on the first map are 6 to 10 cells
+wide; packs of 30 got through all five that were tested, in 4 to 8 seconds.
+
+**Playing it.** `LevelData.LEVELS[id]["room_map"]` names the map and its share of the usual enemy
+cap (`crowd_scale`); `scripts/systems/room_map.gd` builds it. Debug builds offer it on the launch
+pad as its own destination right after the stack ("THE CATACOMBS  (ROOMS)"). To walk it with
+nothing in it: Training Room → MAP.
+
+**Limits.** Crypt only (each style needs its own wall drawing), and only `density = none` has been
+tried.
 
 ## Current Limitations (v1)
 

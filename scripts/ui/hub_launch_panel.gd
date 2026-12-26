@@ -317,6 +317,8 @@ func _build_readiness(parent: Control, pm: Node) -> void:
 	var dest: String       = str(level.get("name", "Unknown")).to_upper()
 	var block_ct: int      = int(level.get("blocks", {}).get("count", 0))
 	var where: String      = "%s  (%d BLOCKS)" % [dest, block_ct] if block_ct > 0 else dest
+	if GameManager.use_room_map:
+		where = "%s  (ROOMS)" % dest
 	var locked: bool       = not pm.is_biome_unlocked(level_id)
 	if locked:
 		where = "%s  [LOCKED]" % dest
@@ -343,9 +345,7 @@ func _build_readiness(parent: Control, pm: Node) -> void:
 		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.55))
 		_style_dest_btn(btn)
 		btn.pressed.connect(func() -> void:
-			var ids: Array[int] = LevelData.playable_ids()
-			var idx: int = ids.find(GameManager.current_level)
-			GameManager.set_level(ids[(idx + 1) % ids.size()] if idx != -1 else ids[0])
+			_next_destination()
 			AudioManager.play_ui("sfx_ui_click")
 			populate(pm))
 		r1.add_child(btn)
@@ -372,6 +372,18 @@ func _build_readiness(parent: Control, pm: Node) -> void:
 	## pinned height pushed the fullest character's third class mod behind a scrollbar. Vault
 	## and insurance both read clearly in the Workshop; a mod you cannot see on the screen you
 	## launch from does not. Measured, not assumed — see _fit_to_content().
+
+
+## The next playable biome. In debug builds a biome with a room map (LevelData "room_map") is two
+## stops, its stack of blocks and then the map, so the two can be played against each other.
+func _next_destination() -> void:
+	if OS.is_debug_build() and not GameManager.use_room_map \
+			and not LevelData.get_room_map(GameManager.current_level).is_empty():
+		GameManager.use_room_map = true
+		return
+	var ids: Array[int] = LevelData.playable_ids()
+	var idx: int = ids.find(GameManager.current_level)
+	GameManager.set_level(ids[(idx + 1) % ids.size()] if idx != -1 else ids[0])
 
 
 ## Flat, borderless until hovered/focused — the row is a status line, not a form, so the

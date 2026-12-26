@@ -129,6 +129,17 @@ const LEVELS: Dictionary = {
 				"Block_Crypt_10_Antechambers",
 			],
 		},
+		## ── Room map (on trial) ──────────────────────────────────────────────
+		## The same biome as ONE folded map of rooms instead of a stack of blocks
+		## (scripts/systems/room_map.gd, laid out by tools/gen_crypt_map.py). Debug builds offer
+		## it on the launch pad next to the stack, so the two can be played against each other.
+		"room_map": {
+			"level": "Map_Crypt_01",
+			## Share of the usual enemy cap, set so that as many are on screen as on the stack (23
+			## against 24, measured at the same walking pace). It is this low because on the map
+			## everybody arrives; on the stack nearly half of the living are stuck at a corner.
+			"crowd_scale": 0.35,
+		},
 		"scene_map": {
 			"crypt_fodder":        "res://scenes/enemies/crypt_fodder.tscn",
 			"crypt_swarmer":       "res://scenes/enemies/crypt_swarmer.tscn",
@@ -345,6 +356,11 @@ static func get_final_boss_id(level_id: int) -> String:
 ## bookends with nothing between them rather than an error.
 static func get_blocks(level_id: int) -> Dictionary:
 	return get_level(level_id).get("blocks", {})
+
+
+## A level's room map ({level, crowd_scale}), or {} when it only has a block stack.
+static func get_room_map(level_id: int) -> Dictionary:
+	return get_level(level_id).get("room_map", {})
 
 
 ## Returns true if this level can build a block descent at all.

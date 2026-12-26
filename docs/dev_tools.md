@@ -134,6 +134,7 @@ Panel controls (F11 hides the panel):
 | Control | What it does |
 |---|---|
 | **CLASS ◀ ▶** | Swap character live. Reloads the room — sprite, kit, weapon, passives, dash style all rebuild clean. |
+| **MAP** | Flat arena, or a biome's room map (`LevelData` `room_map`) with nothing living in it: for walking the layout, and for trying a kit against walls and doorways. Reloads the room, and stays put through a class swap. DUMMIES and PACK skip spots inside a wall, so a small room gets fewer. |
 | **DUMMIES** | Respawn the stationary row. They never die (HP is pinned every frame) and deal no damage. |
 | **HIT BACK** | Dummies deal contact damage. **Required** for testing Guard, Reckoning, or anything that reacts to being hit. |
 | **PACK** | Spawn 8 live fodder that actually chase — pathing, knockback, AoE, charm tests. |

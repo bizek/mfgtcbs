@@ -1,8 +1,8 @@
 class_name DepthTracker
 extends Node
 
-## DepthTracker — computes descent progress (0.0–1.0) from player Y vs
-## BlockManager.block_bounds. Watermarked: value only ever increases.
+## DepthTracker — follows the player's descent progress (0.0–1.0) and current section, as
+## BlockManager.depth_at / section_at report them. Watermarked: progress only ever increases.
 ## Scene-owned child of MainArena; not an autoload.
 
 signal block_entered(block_index: int)
@@ -33,19 +33,11 @@ func _process(_delta: float) -> void:
 	if _block_manager.block_bounds.is_empty():
 		return
 
-	var player_y: float = _player.global_position.y
-	var n_blocks: int = _block_manager.block_bounds.size()
-	var block_idx: int = _block_manager.get_block_index_at_y(player_y)
-	var bounds: Rect2 = _block_manager.block_bounds[block_idx]
+	var pos: Vector2 = _player.global_position
+	depth_progress = maxf(depth_progress, _block_manager.depth_at(pos))
 
-	var within: float = clampf(
-		(player_y - bounds.position.y) / maxf(bounds.size.y, 1.0), 0.0, 1.0)
-	var raw: float = (float(block_idx) + within) / float(n_blocks)
-
-	if raw > depth_progress:
-		depth_progress = raw
-
-	if block_idx != _last_block_index:
+	var block_idx: int = _block_manager.section_at(pos)
+	if block_idx >= 0 and block_idx != _last_block_index:
 		_last_block_index = block_idx
 		block_entered.emit(block_idx)
 

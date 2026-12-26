@@ -20,6 +20,8 @@ extends CanvasLayer
 ##                 writes the choice to _incoming/audition_picks.json for installing.
 ##                 The set row swaps in every sound one source has takes for at once (\ flips
 ##                 it on and off) — whether a style fits is a question about the whole set
+##   MAP           flat arena, or a biome's room map with nothing living in it — for walking the
+##                 layout, and for testing a kit against walls and doorways
 ## The readout tracks damage dealt: total, DPS over the last 5s, and best single hit.
 
 const DUMMY_SCENE_PATH: String = "res://scenes/enemies/fodder.tscn"
@@ -119,6 +121,7 @@ func _exit_tree() -> void:
 	_stop_preview()
 	if not _reloading:
 		GameManager.training_mode = false
+		GameManager.training_map_level = 0
 		## A stand-in take must never follow the player out of the room into a real run.
 		AudioManager.audition_clear_all()
 		_last_set = ""
@@ -344,6 +347,10 @@ func _build_panel() -> void:
 	_mod_hint = _label("", FS, Color(0.6, 0.75, 0.6))
 	v.add_child(_mod_hint)
 
+	var map_id: int = GameManager.training_map_level
+	v.add_child(_button("MAP: " + ("FLAT ARENA" if map_id == 0
+			else LevelData.get_level_name(map_id).to_upper()), _cycle_map))
+
 	## AUDIT TIMING sits BELOW the mod bench on purpose. The panel scrolls, and whatever is
 	## last is what falls off the fold — the bench is used every session, the timing audit
 	## occasionally, so the audit is the one that should need a scroll.
@@ -400,6 +407,18 @@ func _cycle_class(step: int) -> void:
 	get_tree().reload_current_scene()
 
 
+## Flat arena -> each room map in turn -> flat arena. Reloads the room, like a class swap.
+func _cycle_map() -> void:
+	var stops: Array[int] = [0]
+	for id: int in LevelData.LEVELS:
+		if not LevelData.get_room_map(id).is_empty():
+			stops.append(id)
+	GameManager.training_map_level = stops[(stops.find(GameManager.training_map_level) + 1) % stops.size()]
+	_reloading = true
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+
 func _spawn_dummies() -> void:
 	if player_ref == null or arena_ref == null:
 		return
@@ -410,12 +429,19 @@ func _spawn_dummies() -> void:
 	if not ResourceLoader.exists(DUMMY_SCENE_PATH):
 		return
 	var scene: PackedScene = load(DUMMY_SCENE_PATH)
+	## On a room map: below the player when a wall is in the way above, and never inside one.
+	var ff: FlowField = arena_ref.orchestrator.flow_field
 	var origin: Vector2 = player_ref.global_position + DUMMY_ROW_OFFSET
+	if not ff.is_walkable(origin):
+		origin = player_ref.global_position - DUMMY_ROW_OFFSET
 	var start_x: float = -DUMMY_SPACING * (DUMMY_COUNT - 1) * 0.5
 	for i in range(DUMMY_COUNT):
+		var spot: Vector2 = origin + Vector2(start_x + i * DUMMY_SPACING, 0.0)
+		if not ff.is_walkable(spot):
+			continue
 		var d: Node2D = scene.instantiate()
 		arena_ref.add_child(d)
-		d.global_position = origin + Vector2(start_x + i * DUMMY_SPACING, 0.0)
+		d.global_position = spot
 		## Rooted, unkillable, harmless (until HIT BACK). _process keeps HP pinned.
 		d.max_hp = DUMMY_HP
 		d.base_move_speed = 0.0
@@ -439,9 +465,12 @@ func _spawn_pack() -> void:
 	var scene: PackedScene = load(DUMMY_SCENE_PATH)
 	for i in range(PACK_SIZE):
 		var angle: float = TAU * float(i) / float(PACK_SIZE)
+		var spot: Vector2 = player_ref.global_position + Vector2(cos(angle), sin(angle)) * 150.0
+		if not arena_ref.orchestrator.flow_field.is_walkable(spot):
+			continue   ## inside a room map's wall
 		var e: Node2D = scene.instantiate()
 		arena_ref.add_child(e)
-		e.global_position = player_ref.global_position + Vector2(cos(angle), sin(angle)) * 150.0
+		e.global_position = spot
 
 
 func _clear_enemies() -> void:

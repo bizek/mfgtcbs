@@ -356,7 +356,8 @@ All content follows the data factory pattern: `static func create() -> Resource`
   font-size change.
 - Spatial/positioning work: verify coordinates against the bounds of the mode you're targeting.
   Descent mode (default) is `Rect2(0, 0, level_width≈648, total_height)` — all-positive coords,
-  height varies with the block stack. The flat arena (training room, non-descent LDtk fallback) is
+  height varies with the block stack. A room map (`scripts/systems/room_map.gd`, on trial) is over
+  twice as wide, so read `level_width` instead of assuming 648. The flat arena (training room, non-descent LDtk fallback) is
   ±800 x ±600 centred on the origin. `main_arena.gd` `ARENA_HALF_W/H` are the flat-arena constants.
 - F8/F9 are Godot's built-in Stop/Pause hotkeys, not crashes — don't diagnose them as errors, and
   never bind features to them.

@@ -19,6 +19,13 @@ var use_descent_mode: bool = true
 ## panel. Set before change_scene_to_file("res://scenes/main_arena.tscn").
 var training_mode: bool = false
 
+## Play the current level on its room map (LevelData "room_map") instead of its stack of blocks.
+## Set by the launch pad's DESTINATION button, which only offers it in debug builds.
+var use_room_map: bool = false
+
+## Training room only (its MAP button): the level whose room map to stand in; 0 = the flat arena.
+var training_map_level: int = 0
+
 signal run_started
 signal phase_started(phase_number: int)
 signal phase_timer_updated(time_remaining: float)
@@ -300,6 +307,7 @@ func _process(delta: float) -> void:
 ## Call before start_run() to set which circle the player is entering.
 func set_level(level_id: int) -> void:
 	current_level = clampi(level_id, 1, 5)
+	use_room_map = false
 
 func start_run() -> void:
 	current_state = GameState.RUN_ACTIVE

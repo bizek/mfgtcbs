@@ -31,6 +31,9 @@ const MIN_REBUILD_INTERVAL: float = 0.2
 const FLOOD_BUDGET_USEC: int = 2500
 
 var target: Node2D = null
+## Set by a room map: walls stop straight shots and enemies do not attack through them. Off
+## everywhere else, where has_line_of_sight always answers yes.
+var walls_block_sight: bool = false
 var overlay_enabled: bool = false
 var last_rebuild_ms: float = 0.0     ## Cost of the most recent BFS flood (perf telemetry)
 var last_rasterize_ms: float = 0.0   ## Cost of finalize() rasterization (load-time, one-off)
@@ -52,6 +55,8 @@ var _dist_back: PackedInt32Array = PackedInt32Array()
 ## Lazily-computed flow directions, invalidated each rebuild
 var _flow: PackedVector2Array = PackedVector2Array()
 var _flow_valid: PackedByteArray = PackedByteArray()
+## 1 = open cell with a wall next to it; empty unless keep_off_walls() was asked for
+var _beside_wall: PackedByteArray = PackedByteArray()
 ## Preallocated BFS ring queue (each cell enqueued at most once)
 var _queue: PackedInt32Array = PackedInt32Array()
 
@@ -83,6 +88,8 @@ func clear_blocks() -> void:
 	_blocks.clear()
 	_circles.clear()
 	_active = false
+	walls_block_sight = false
+	_beside_wall.clear()
 	_last_target_cell = -2
 
 
@@ -337,6 +344,17 @@ func is_reachable(world_pos: Vector2) -> bool:
 	return _dist[idx] != UNREACHED
 
 
+## False when a wall stands between the two points, on levels whose walls block sight.
+func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
+	if not walls_block_sight or not _active:
+		return true
+	var steps: int = ceili(from.distance_to(to) / NAV_CELL)
+	for i in range(1, steps):
+		if not is_walkable(from.lerp(to, float(i) / float(steps))):
+			return false
+	return true
+
+
 func get_distance_cells(world_pos: Vector2) -> int:
 	## BFS distance to the player in nav cells; -1 = unreachable or inactive.
 	if not _active:
@@ -373,10 +391,36 @@ func get_flow_direction(world_pos: Vector2) -> Vector2:
 	return esc if esc != Vector2.ZERO else fallback
 
 
+## Route enemies a cell away from walls wherever there is room to. The shortest path runs right
+## along them, and a body is wider than a cell: one whose centre clears the corner of a doorway
+## catches on it with its edge, stands there for good, and everybody behind it queues up. Call after
+## finalize(); room maps do.
+func keep_off_walls() -> void:
+	_beside_wall.resize(_total)
+	_beside_wall.fill(0)
+	for idx: int in _total:
+		if _solid[idx] == 0:
+			continue
+		var x: int = idx % _cols
+		var y: int = int(idx / float(_cols))
+		for ny: int in range(maxi(y - 1, 0), mini(y + 2, _rows)):
+			for nx: int in range(maxi(x - 1, 0), mini(x + 2, _cols)):
+				_beside_wall[ny * _cols + nx] = 1
+
+
+func keeps_off_walls() -> bool:
+	return not _beside_wall.is_empty()
+
+
 func _gradient_dir(idx: int) -> Vector2:
-	## Direction = toward the lowest-distance neighbor (8-way, no corner cutting).
+	## Direction = toward the lowest-distance neighbor (8-way, no corner cutting). After
+	## keep_off_walls(), a neighbor clear of the walls comes before a closer one beside them, and
+	## from beside a wall one that is clear and no further is worth a step too.
 	var x: int = idx % _cols
 	var y: int = int(idx / float(_cols))
+	var keep_off: bool = keeps_off_walls()
+	var beside: bool = keep_off and _beside_wall[idx] == 1
+	var best_clear: bool = false
 	var best_d: int = _dist[idx]
 	var best_dx: int = 0
 	var best_dy: int = 0
@@ -398,7 +442,14 @@ func _gradient_dir(idx: int) -> Vector2:
 				if _solid[y * _cols + nx] == 1 or _solid[ny * _cols + x] == 1:
 					continue
 			var nd: int = _dist[nidx]
-			if nd != UNREACHED and nd < best_d:
+			if nd == UNREACHED:
+				continue
+			var clear: bool = keep_off and _beside_wall[nidx] == 0
+			var better: bool = nd < best_d
+			if clear != best_clear:
+				better = clear and (nd < _dist[idx] or (beside and nd == _dist[idx]))
+			if better:
+				best_clear = clear
 				best_d = nd
 				best_dx = dx
 				best_dy = dy

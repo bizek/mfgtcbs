@@ -238,6 +238,20 @@ func get_block_index_at_y(world_y: float) -> int:
 	return 0
 
 
+## Which section of the level `pos` is in; -1 = between sections (a room map's corridors).
+func section_at(pos: Vector2) -> int:
+	return get_block_index_at_y(pos.y)
+
+
+## How deep into the descent `pos` is, 0.0 to 1.0.
+func depth_at(pos: Vector2) -> float:
+	var idx: int = section_at(pos)
+	var bounds: Rect2 = block_bounds[idx]
+	var within: float = clampf(
+		(pos.y - bounds.position.y) / maxf(bounds.size.y, 1.0), 0.0, 1.0)
+	return (float(idx) + within) / float(block_bounds.size())
+
+
 func get_portal_position() -> Vector2:
 	return _portal_pos
 

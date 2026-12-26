@@ -69,7 +69,7 @@ func tick(delta: float, entity: Node2D) -> void:
 	# 1. Check abilities by priority
 	var ready_abilities := ability_comp.get_ready_abilities(entity)
 	for ability in ready_abilities:
-		var targets := _resolve_targets(ability, entity)
+		var targets := _in_sight(_resolve_targets(ability, entity), entity)
 		if targets.is_empty():
 			continue
 		if ability.cast_range > 0.0:
@@ -91,12 +91,23 @@ func tick(delta: float, entity: Node2D) -> void:
 	if auto_attack_timer <= 0.0:
 		var aa := ability_comp.get_auto_attack()
 		if aa:
-			var aa_targets := _resolve_aa_targets(aa, entity)
+			var aa_targets := _in_sight(_resolve_aa_targets(aa, entity), entity)
 			if not aa_targets.is_empty():
 				auto_attack_requested.emit(aa, aa_targets)
 				auto_attack_timer = _get_effective_aa_interval()
 				return
 		auto_attack_timer = 0.0
+
+
+## Targets without a wall in between. Only room maps block sight (FlowField.walls_block_sight);
+## everywhere else this hands the list straight back.
+func _in_sight(targets: Array, entity: Node2D) -> Array:
+	var cm: Node2D = entity.get("combat_manager")
+	var ff: FlowField = cm.flow_field if cm else null
+	if ff == null or not ff.walls_block_sight:
+		return targets
+	return targets.filter(func(t: Node2D) -> bool:
+		return ff.has_line_of_sight(entity.global_position, t.global_position))
 
 
 func _resolve_aa_targets(aa: AbilityDefinition, entity: Node2D) -> Array:

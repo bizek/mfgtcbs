@@ -114,6 +114,9 @@ var _ldtk_loader: LdtkLoader = null
 var _ldtk_director: LdtkLevelDirector = null
 var _ldtk_exit: LdtkExitZone = null
 var _block_manager: BlockManager = null
+## The same object as _block_manager when the level is one map of rooms; null on a stack of blocks.
+const RoomMapScript := preload("res://scripts/systems/room_map.gd")
+var _room_map: RoomMapScript = null
 var _depth_tracker: DepthTracker = null
 ## Unit Editor (F12, debug mode). Its own OS window; hidden rather than freed on close.
 var _unit_editor: Window = null
@@ -125,7 +128,7 @@ var _portal_block_index: int = -1
 var _descent_boss_spawn_pos: Vector2 = Vector2.ZERO
 var _descent_boss_spawned: bool = false
 
-## Descent miniboss — Warped Colossus ambush at the halfway depth milestone
+## Descent miniboss — ambush at the halfway depth milestone, or waiting in its own room on a room map
 var _descent_miniboss_spawned: bool = false
 ## The live miniboss, held so its death can be recognised (it earns the middle payout rung).
 var _descent_miniboss: Node2D = null
@@ -204,17 +207,19 @@ func _ready() -> void:
 			wall.collision_mask = 0
 
 	# Level setup — LDtk descent, LDtk single-level, or procedural
-	## Training room always uses the plain generated arena — a flat, open, predictable box
-	## is the point (no descent blocks, no LDtk chokepoints).
+	## Training room uses the plain generated arena — a flat, open, predictable box is the point —
+	## unless its MAP button put it on a room map (_setup_ldtk_descent builds just the place then).
 	## Gated on "does this biome HAVE authored blocks", not on a level number. This read
 	## `GameManager.current_level == 1` until 2026-08-12 — the same level-1 assumption that kept
 	## 21 authored blocks unreachable, surviving one layer ABOVE the block pool that 3.1a moved
 	## into LevelData. The Catacombs shipped complete and silently fell through to the flat arena
 	## because of it: correct blocks, correct waves, correct enemies, wrong branch. Found by
 	## actually launching a run rather than by checking the data.
-	_using_ldtk = GameManager.debug_mode and GameManager.use_ldtk_level_1 \
-			and not GameManager.training_mode \
-			and LevelData.has_blocks(GameManager.current_level)
+	if GameManager.training_mode:
+		_using_ldtk = GameManager.training_map_level > 0
+	else:
+		_using_ldtk = GameManager.debug_mode and GameManager.use_ldtk_level_1 \
+				and LevelData.has_blocks(GameManager.current_level)
 	_using_descent = _using_ldtk and GameManager.use_descent_mode
 	if _using_descent:
 		await _setup_ldtk_descent()
@@ -288,6 +293,8 @@ func _ready() -> void:
 	## Training room: no wave spawning, no extraction zones — the training panel owns what
 	## exists in the arena (dummies, on-demand packs).
 	if GameManager.training_mode:
+		if _using_descent:
+			_block_manager.register_nav_with(orchestrator.flow_field)
 		var TrainingScript := preload("res://scripts/ui/training_panel.gd")
 		var training: CanvasLayer = TrainingScript.new()
 		add_child(training)
@@ -490,8 +497,8 @@ func _setup_ldtk_level() -> void:
 
 
 func _setup_ldtk_descent() -> void:
-	## Build a block-based vertical descent for the current level.
-	## Sequence: [Entry] + [N shuffled inner] + [Portal]. Entry and Portal are fixed;
+	## Build the current level's descent: its stack of blocks, or its room map when one was asked for.
+	## Stack sequence: [Entry] + [N shuffled inner] + [Portal]. Entry and Portal are fixed;
 	## inner slots shuffle from the pool, with the Merchant placed at merchant_depth.
 	##
 	## The block list lives in LevelData beside the biome's waves, NOT here. It was
@@ -500,7 +507,8 @@ func _setup_ldtk_descent() -> void:
 	## LDtk project and nothing could name them.
 	const LDTK_PATH: String = "res://assets/Maps/Levels/Level 1 - Caves.ldtk"
 
-	var level_id: int = GameManager.current_level
+	var level_id: int = GameManager.training_map_level if GameManager.training_mode \
+			else GameManager.current_level
 	if not LevelData.has_blocks(level_id):
 		## No authored blocks for this biome. Fall back rather than building a stack of
 		## bookends with nothing between them — an empty pool is not an error the
@@ -515,19 +523,32 @@ func _setup_ldtk_descent() -> void:
 		arena_generator.generate(2025)
 		return
 
-	var cfg: Dictionary = LevelData.get_blocks(level_id)
-	var normal_block_ids: Array[String] = []
-	for id: String in cfg.get("pool", []):
-		normal_block_ids.append(id)
+	var room_cfg: Dictionary = {}
+	if GameManager.use_room_map or GameManager.training_mode:
+		room_cfg = LevelData.get_room_map(level_id)
 
-	_block_manager = BlockManager.new()
-	_block_manager.name = "BlockManager"
-	add_child(_block_manager)
+	var result: Dictionary = {}
+	if room_cfg.is_empty():
+		var cfg: Dictionary = LevelData.get_blocks(level_id)
+		var normal_block_ids: Array[String] = []
+		for id: String in cfg.get("pool", []):
+			normal_block_ids.append(id)
 
-	var result: Dictionary = await _block_manager.build_descent(
-		LDTK_PATH, int(cfg.get("count", 10)), normal_block_ids,
-		str(cfg.get("entry", "")), str(cfg.get("portal", "")),
-		str(cfg.get("merchant", "")), float(cfg.get("merchant_depth", 0.5)))
+		_block_manager = BlockManager.new()
+		_block_manager.name = "BlockManager"
+		add_child(_block_manager)
+
+		result = await _block_manager.build_descent(
+			LDTK_PATH, int(cfg.get("count", 10)), normal_block_ids,
+			str(cfg.get("entry", "")), str(cfg.get("portal", "")),
+			str(cfg.get("merchant", "")), float(cfg.get("merchant_depth", 0.5)))
+	else:
+		_room_map = RoomMapScript.new()
+		_room_map.name = "BlockManager"
+		_room_map.crowd_scale = float(room_cfg.get("crowd_scale", 1.0))
+		_block_manager = _room_map
+		add_child(_room_map)
+		result = _room_map.build_map(LDTK_PATH, str(room_cfg.get("level", "")))
 
 	if not result.ok:
 		push_error("[MainArena] Descent build failed: %s" % str(result.errors))
@@ -564,6 +585,12 @@ func _setup_ldtk_descent() -> void:
 		_camera.limit_top = 0
 		_camera.limit_bottom = int(result.total_height)
 
+	if not GameManager.training_mode:
+		_setup_descent_run(result)
+
+
+## What turns the place into a run: spawn zones, the exit and its boss, depth, events, atmosphere.
+func _setup_descent_run(result: Dictionary) -> void:
 	## Register spawn zones with EnemySpawnManager
 	_block_manager.register_spawn_zones_with(EnemySpawnManager)
 
@@ -581,9 +608,7 @@ func _setup_ldtk_descent() -> void:
 	_portal_block_index = int(result.block_count) - 1
 	if not _block_manager.block_bounds.is_empty() and _portal_block_index >= 0:
 		var portal_bounds: Rect2 = _block_manager.block_bounds[_portal_block_index]
-		_descent_boss_spawn_pos = Vector2(
-			result.level_width * 0.5,
-			portal_bounds.position.y + portal_bounds.size.y * 0.4)
+		_descent_boss_spawn_pos = portal_bounds.position + portal_bounds.size * Vector2(0.5, 0.4)
 	_descent_boss_spawned = false
 	GameManager.final_boss_defeated.connect(_on_descent_boss_defeated)
 
@@ -602,6 +627,8 @@ func _setup_ldtk_descent() -> void:
 	add_child(_event_spawn_manager)
 	_event_spawn_manager.setup(_block_manager, player, self)
 	hud.set_depth_event_ticks(_event_spawn_manager.get_event_depths())
+	if _room_map != null:
+		_stock_vaults()
 
 	## Depth atmosphere — world darkens as player descends (CanvasLayer HUD is unaffected).
 	_depth_canvas_mod = CanvasModulate.new()
@@ -666,6 +693,8 @@ func _on_ldtk_exit_should_unlock() -> void:
 
 
 func _on_descent_block_entered(block_index: int) -> void:
+	if _room_map != null and block_index == _room_map.miniboss_section:
+		_spawn_descent_miniboss(_room_map.miniboss_pos)
 	## Trigger the descent boss the first time the player reaches the Portal block.
 	if _descent_boss_spawned:
 		return
@@ -680,13 +709,20 @@ func _on_descent_depth_milestone(percent: float) -> void:
 	## replaces the old wall-clock Phase-3 trigger, which fired regardless of
 	## how far the player had actually descended. Spawns just ahead of the
 	## player (deeper into the descent column) instead of a descent-bounds edge.
-	if _descent_miniboss_spawned or not is_equal_approx(percent, 0.5):
+	## A room map gives the miniboss a room of its own instead (_on_descent_block_entered).
+	if _room_map != null or not is_equal_approx(percent, 0.5):
 		return
-	_descent_miniboss_spawned = true
 	var bounds: Rect2 = _get_level_bounds()
 	var spawn_pos := Vector2(player.global_position.x, player.global_position.y + 200.0)
 	spawn_pos.x = clampf(spawn_pos.x, bounds.position.x + 20.0, bounds.end.x - 20.0)
 	spawn_pos.y = clampf(spawn_pos.y, bounds.position.y + 20.0, bounds.end.y - 20.0)
+	_spawn_descent_miniboss(spawn_pos)
+
+
+func _spawn_descent_miniboss(spawn_pos: Vector2) -> void:
+	if _descent_miniboss_spawned:
+		return
+	_descent_miniboss_spawned = true
 	_boss_intro_beat(LevelData.get_miniboss_id(GameManager.current_level), spawn_pos)
 	## Held so its death can be recognised — killing it is the middle rung of the payout curve
 	## and earns a gateway that does not expire. See _on_entity_died_for_miniboss.
@@ -906,6 +942,9 @@ func _open_gateway(payout_type: String = "gateway", persistent: bool = false) ->
 ## than a step. Falls back inward along the row until it finds somewhere actually standable —
 ## block interiors are hand-painted and the literal edge is usually wall.
 func _pick_gateway_spot() -> Dictionary:
+	if _room_map != null:
+		return _room_map.pick_gateway_spot(
+				player.global_position, orchestrator.flow_field, GATEWAY_MAX_DASH)
 	var idx: int = _block_manager.get_block_index_at_y(player.global_position.y)
 	if idx < 0 or idx >= _block_manager.block_bounds.size():
 		return {}
@@ -1044,6 +1083,18 @@ func _on_entity_killed(killer: Node, victim: Node) -> void:
 			_spawn_mod_drop(pos, rarity)
 	elif roll < weapon_mod_chance + resource_chance:
 		_spawn_loot_drop(pos, phase)
+
+
+## What waits in a room map's vaults: one weapon or mod each, rolled a tier above their depth, the
+## same step up the miniboss pays.
+func _stock_vaults() -> void:
+	for spot: Vector2 in _room_map.loot_spots:
+		var tier: int = int(_room_map.depth_at(spot) * float(GameManager.MAX_PHASES)) + 2
+		var rarity: String = LootTables.roll_rarity(clampi(tier, 1, GameManager.MAX_PHASES))
+		if randf() < 0.5:
+			_spawn_weapon_drop(spot, rarity)
+		else:
+			_spawn_mod_drop(spot, rarity)
 
 
 func _spawn_keystone_drop(pos: Vector2) -> void:

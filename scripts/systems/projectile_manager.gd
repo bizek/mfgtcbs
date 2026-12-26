@@ -20,6 +20,10 @@ const DIR_NAMES: Array[String] = ["e", "se", "s", "sw", "w", "nw", "n", "ne"]
 ## Degrees between the extra shots projectile_count grants on an "aimed_single" pattern.
 const AIMED_EXTRA_FAN: float = 6.0
 
+## How deep into a wall a straight shot gets before it stops (room maps only). Enough that a shot
+## skimming along a wall is not eaten by it, and an arrow lands on the brick face, not at its foot.
+const WALL_DEPTH: float = 8.0
+
 ## World bounds for expiry. Defaults to arena ±800 x ±600 with margin.
 ## Call set_world_bounds() when entering descent mode.
 var BOUNDS_MIN_X := -850.0
@@ -426,7 +430,22 @@ func _process_linear(i: int, delta: float) -> void:
 			_release_slot(i)
 		return
 
+	if _is_in_wall(pos, _velocities[i]):
+		_execute_impact_aoe(i, null)
+		_spawn_impact_vfx(i)
+		_fire_on_expire(i)
+		_release_slot(i)
+		return
+
 	_check_hits(i)
+
+
+## Straight shots only: a lobbed one (_process_arc) goes over the wall.
+func _is_in_wall(pos: Vector2, vel: Vector2) -> bool:
+	var ff: FlowField = combat_manager.flow_field if combat_manager else null
+	if ff == null or not ff.walls_block_sight or ff.is_walkable(pos):
+		return false
+	return not ff.is_walkable(pos - vel.normalized() * WALL_DEPTH)
 
 
 func _process_arc(i: int, delta: float) -> void:

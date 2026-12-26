@@ -747,9 +747,10 @@ func _validate_regions(result: Dictionary) -> void:
 			_warn(result, "Level has no Region entities — gameplay rules (spawn / boss seal) will not apply.")
 		return
 	## Sort by top-Y and check no-gap top→bottom tiling. We tolerate ±1 px rounding.
-	var sorted: Array = result.regions.duplicate()
+	## A room map's regions are its rooms: they sit side by side with corridors between them.
+	var sorted: Array = [] if "rooms" in result.tags else result.regions.duplicate()
 	sorted.sort_custom(func(a, b): return a.rect.position.y < b.rect.position.y)
-	var prev_bottom: float = sorted[0].rect.position.y
+	var prev_bottom: float = 0.0 if sorted.is_empty() else float(sorted[0].rect.position.y)
 	for r in sorted:
 		var top: float = r.rect.position.y
 		if abs(top - prev_bottom) > 1.0:

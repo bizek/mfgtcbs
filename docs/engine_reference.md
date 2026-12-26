@@ -669,6 +669,7 @@ In `use_descent_mode` the arena is assembled from **blocks** rather than one aut
 | Piece | File | Role |
 |-------|------|------|
 | `BlockManager` | `scripts/systems/block_manager.gd` | Selects and streams blocks. |
+| `RoomMap` | `scripts/systems/room_map.gd` | A `BlockManager` that loads ONE folded map of rooms instead of a stack (on trial, Catacombs only). Same contract: `block_bounds` = the rooms, boss room last; `section_at` is -1 in a corridor; `depth_at` = share of the walk to the exit already behind you. |
 | `DepthTracker` | `scripts/systems/depth_tracker.gd` | Spatial depth 0.0–1.0, pushed to `GameManager.set_descent_depth()` once per frame by MainArena. |
 | `LdtkLevelDirector` | `scripts/systems/ldtk_level_director.gd` | Level/biome sequencing. |
 | `LdtkLoader` | `scripts/systems/ldtk_loader.gd` | Parses `.ldtkl`, builds collision, spawn zones, exits, decoration. |
@@ -679,6 +680,8 @@ In `use_descent_mode` the arena is assembled from **blocks** rather than one aut
 **Stack ends are capped.** Every block keeps its top and bottom seam rows open so blocks stay interchangeable, so `BlockManager._add_edge_caps()` adds a 32px wall band above the first block and below the last. Blinks (`player._blink_landing`) land only on flow-field floor connected to the player, so no teleport crosses a wall out of the level.
 
 **Walls and dashes.** Every wall body uses `LdtkLoader.WALL_COLLISION_LAYER`: layers 1 and 2, which enemy and player bodies already collide with, plus 7 ("walls"). A dash switches the player's enemy bit off to pass through enemies; layer 7 is what still stops it at a wall.
+
+**Room maps.** `LevelData.LEVELS[id]["room_map"]` = `{level, crowd_scale}`; `GameManager.use_room_map` picks it over the stack (launch pad, debug builds only). The miniboss waits in the `PreBoss` room instead of ambushing at half depth, a `LootSpawn` marker holds a reward, nothing spawns in a `Safe` room or a corridor, and no wave enemy spawns more than `MAX_SPAWN_WALK` from the player on foot. Layout and format: `block_sketch_workflow.md` → "Room Maps".
 
 **World bounds** reach combat through one seam: `CombatOrchestrator.set_world_bounds(_get_level_bounds())`, which sizes the `SpatialGrid` and the projectile pool for whichever level was built.
 
@@ -804,7 +807,7 @@ All signals flow through `EventBus` (autoload). TriggerComponent connects lazily
 | Gear | `data/trinkets.gd`, `data/factories/gear_unique_factory.gd` |
 | Loot tables | `data/loot_tables.gd` (autoload) |
 | Codex / mastery | `scripts/systems/codex_manager.gd`, `scripts/systems/mastery_applicator.gd`, `scripts/resources/codex_entry.gd`, `scripts/resources/mastery_bonus.gd`, `scripts/ui/codex_grid_panel.gd` |
-| Level loading / descent | `scripts/systems/ldtk_loader.gd`, `scripts/systems/block_manager.gd`, `scripts/systems/depth_tracker.gd`, `scripts/systems/ldtk_level_director.gd`, `scripts/systems/flow_field.gd`, `data/factories/level_data.gd` |
+| Level loading / descent | `scripts/systems/ldtk_loader.gd`, `scripts/systems/block_manager.gd`, `scripts/systems/room_map.gd`, `scripts/systems/depth_tracker.gd`, `scripts/systems/ldtk_level_director.gd`, `scripts/systems/flow_field.gd`, `data/factories/level_data.gd` |
 | Audio | `scripts/managers/audio_manager.gd`, `data/factories/sound_table.gd` |
 | Dev tools | `scripts/ui/anim_lab_panel.gd`, `scripts/ui/training_panel.gd`, `data/anim_overrides.json` |
 | Save file | `user://progression.json` (written by `ProgressionManager`) |

@@ -6,15 +6,16 @@ extends Node
 ## exposes event depths for the HUD depth meter tick marks.
 ##
 ## Merchant: exactly 1 per descent, placed at anchor closest to 40-60% depth.
-## Altar:    0-1 per descent (60% chance), placed at anchor near 15-50% depth.
+## Altar:    0-1 per descent (60% chance), placed at anchor near 15-50% depth. A level that asks
+##           for one by name (payload "altar") always gets it: the room was built around it.
 
 var _merchant: Node2D = null
 var _altar: Node2D = null
-var _total_height: float = 1.0
+var _block_manager: BlockManager = null
 
 
 func setup(block_manager: BlockManager, player: Node2D, parent: Node) -> void:
-	_total_height = maxf(block_manager.total_height, 1.0)
+	_block_manager = block_manager
 	var anchors: Array[Dictionary] = block_manager.get_event_anchors()
 	_assign_and_spawn(anchors, player, parent)
 
@@ -68,8 +69,9 @@ func _assign_and_spawn(anchors: Array[Dictionary], player: Node2D, parent: Node)
 		m.setup(pos, player)
 		_merchant = m
 
-	## Spawn altar (60% chance if anchor found)
-	if not altar_anchor.is_empty() and randf() < 0.6:
+	## Spawn altar (60% chance if anchor found, certain if the level named the spot)
+	var altar_named: bool = str(altar_anchor.get("payload", "")) == "altar"
+	if not altar_anchor.is_empty() and (altar_named or randf() < 0.6):
 		var pos := Vector2(float(altar_anchor.get("position", Vector2.ZERO).x),
 			float(altar_anchor.get("position", Vector2.ZERO).y))
 		var a := SummonAltar.new()
@@ -83,9 +85,9 @@ func get_event_depths() -> Array[Dictionary]:
 	## Returns event positions as depth percents for the HUD depth meter tick marks.
 	var result: Array[Dictionary] = []
 	if _merchant != null and is_instance_valid(_merchant):
-		var pct: float = clampf(_merchant.global_position.y / _total_height, 0.0, 1.0)
+		var pct: float = _block_manager.depth_at(_merchant.global_position)
 		result.append({"percent": pct, "type": "merchant"})
 	if _altar != null and is_instance_valid(_altar):
-		var pct: float = clampf(_altar.global_position.y / _total_height, 0.0, 1.0)
+		var pct: float = _block_manager.depth_at(_altar.global_position)
 		result.append({"percent": pct, "type": "altar"})
 	return result

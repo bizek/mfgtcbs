@@ -118,6 +118,14 @@ const ZONE_SPAWN_ATTEMPTS: int = 24
 ## carriers, summons, altar elites and debug spawns keep their positions.
 const RECYCLE_DISTANCE: float = 720.0
 const RECYCLE_INTERVAL: float = 1.0
+
+## ── Folded maps ──────────────────────────────────────────────────────────────
+## On a map of rooms, "just off screen" can be the far side of a wall and a long walk round.
+## A room map sets these when it registers its zones; configure_level puts the strip's rules back.
+var max_walk: float = 0.0        ## furthest a wave enemy may spawn from the player on foot; 0 = any
+var crowd_scale: float = 1.0     ## share of the usual enemy cap, for maps with less floor
+## How much further than max_walk an enemy may fall behind before it is recycled.
+const RECYCLE_WALK_SLACK: float = 300.0
 const WAVE_SPAWN_META: StringName = &"wave_spawn"
 var _recycle_timer: float = RECYCLE_INTERVAL
 
@@ -199,6 +207,8 @@ func _process(delta: float) -> void:
 ## composition and scene map from LevelData. Safe to call with any level_id;
 ## unconfigured levels fall back to the generic WAVE_COMPOSITION.
 func configure_level(level_id: int) -> void:
+	max_walk = 0.0
+	crowd_scale = 1.0
 	_level_scene_cache.clear()
 	if LevelData.is_configured(level_id):
 		_level_wave_composition = LevelData.get_wave_composition(level_id)
@@ -350,10 +360,14 @@ func _mark_wave(enemy: Node2D) -> void:
 func _recycle_stragglers() -> void:
 	var ppos: Vector2 = player_ref.global_position
 	var limit_sq: float = RECYCLE_DISTANCE * RECYCLE_DISTANCE
+	var seen: Rect2 = _view_rect().grow(OFFSCREEN_MARGIN)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or not e.get("is_alive") or not e.has_meta(WAVE_SPAWN_META):
 			continue
-		if e.global_position.distance_squared_to(ppos) <= limit_sq:
+		var lost: bool = e.global_position.distance_squared_to(ppos) > limit_sq
+		if not lost and max_walk > 0.0 and not seen.has_point(e.global_position):
+			lost = not _is_within_walk(e.global_position, max_walk + RECYCLE_WALK_SLACK)
+		if not lost:
 			continue
 		var pos: Vector2 = _get_zone_spawn_position() if not _spawn_zones.is_empty() \
 				else Vector2(NAN, NAN)
@@ -593,7 +607,8 @@ func _spawn_mult(phase_idx: int) -> float:
 ## Re-read the tunables that are plain vars rather than reads-per-use. Called at run start
 ## and by the Unit Editor's live-apply.
 func apply_balance_overrides() -> void:
-	max_enemies = BalanceOverrides.get_int(BalanceOverrides.difficulty_path("max_enemies"), 90)
+	max_enemies = roundi(crowd_scale * float(
+			BalanceOverrides.get_int(BalanceOverrides.difficulty_path("max_enemies"), 90)))
 
 
 ## ── Spawn position helpers ────────────────────────────────────────────────────
@@ -603,7 +618,15 @@ func _is_valid_spawn(pos: Vector2) -> bool:
 	## every candidate passes, preserving existing behavior exactly.
 	if flow_field == null or not flow_field.is_active():
 		return true
-	return flow_field.is_walkable(pos) and flow_field.is_reachable(pos)
+	return flow_field.is_walkable(pos) and flow_field.is_reachable(pos) \
+			and (max_walk <= 0.0 or _is_within_walk(pos, max_walk))
+
+
+func _is_within_walk(pos: Vector2, limit: float) -> bool:
+	if flow_field == null or not flow_field.is_active():
+		return true
+	var cells: int = flow_field.get_distance_cells(pos)
+	return cells >= 0 and float(cells) * FlowField.NAV_CELL <= limit
 
 
 func _nearest_valid_spawn(from: Vector2) -> Vector2:
@@ -682,33 +705,36 @@ func _get_zone_spawn_position() -> Vector2:
 			var w: float = _DENSITY_WEIGHTS.get(z.density, 2.0) * slice.get_area()
 			eligible.append({"zone": z, "weight": w, "rect": slice})
 			total_weight += w
-	if eligible.is_empty():
-		return Vector2(NAN, NAN)
-
-	## Weighted random select.
-	var roll: float = randf() * total_weight
-	var cumulative: float = 0.0
-	var picked: Dictionary = eligible[0]
-	for entry in eligible:
-		cumulative += entry.weight
-		if roll <= cumulative:
-			picked = entry
-			break
-
-	## Random points in that slice (already wholly off-screen), checking the zone's own min
-	## distance and walkability.
-	var rect: Rect2 = picked.rect
-	var min_dist: float = picked.zone.min_distance_from_player
 	var ppos: Vector2 = player_ref.global_position if player_ref else Vector2.ZERO
-	for _attempt in range(ZONE_SPAWN_ATTEMPTS):
-		var candidate := Vector2(
-			randf_range(rect.position.x, rect.end.x),
-			randf_range(rect.position.y, rect.end.y)
-		)
-		if candidate.distance_to(ppos) >= min_dist and _is_valid_spawn(candidate):
-			return candidate
+	while not eligible.is_empty():
+		## Weighted random select.
+		var roll: float = randf() * total_weight
+		var cumulative: float = 0.0
+		var picked: Dictionary = eligible[0]
+		for entry in eligible:
+			cumulative += entry.weight
+			if roll <= cumulative:
+				picked = entry
+				break
 
-	## All retries failed — signal caller to use fallback.
+		## Random points in that slice (already wholly off-screen), checking the zone's own min
+		## distance and walkability.
+		var rect: Rect2 = picked.rect
+		var min_dist: float = picked.zone.min_distance_from_player
+		for _attempt in range(ZONE_SPAWN_ATTEMPTS):
+			var candidate := Vector2(
+				randf_range(rect.position.x, rect.end.x),
+				randf_range(rect.position.y, rect.end.y)
+			)
+			if candidate.distance_to(ppos) >= min_dist and _is_valid_spawn(candidate):
+				return candidate
+
+		## Nothing standable in that slice — all wall, or on a room map too long a walk round.
+		## Try the rest of the ring before giving up on it: the caller's fallback is a plain
+		## circle that ignores zones and can land in view.
+		eligible.erase(picked)
+		total_weight -= picked.weight
+
 	return Vector2(NAN, NAN)
 
 
