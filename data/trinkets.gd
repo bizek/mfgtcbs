@@ -102,5 +102,31 @@ static func get_modifiers(trinket_id: String) -> Array:
 static func get_unique(trinket_id: String) -> String:
 	return str(ALL.get(trinket_id, {}).get("unique", ""))
 
+## How a stat line reads on an item card, keyed "tag:op" like the modifier lookup it feeds.
+## The % rows are stored as fractions (0.05 = 5%).
+const STAT_TEXT: Dictionary = {
+	"max_hp:add":          "%+d Max HP",
+	"Physical:resist":     "%+d Armor",
+	"crit_chance:add":     "%+d%% Crit Chance",
+	"crit_multiplier:add": "%+d%% Crit Damage",
+	"move_speed:bonus":    "%+d%% Move Speed",
+}
+
+## What wearing it does, in numbers ("+5% Crit Chance, +15% Crit Damage"), read from the
+## modifiers themselves so the card cannot drift from the balance. Purples add their unique.
+static func describe(trinket_id: String) -> String:
+	var parts: PackedStringArray = []
+	for m: Dictionary in get_modifiers(trinket_id):
+		var key: String = "%s:%s" % [m["tag"], m["op"]]
+		var text: String = STAT_TEXT.get(key, "%+d " + key)
+		var value: float = float(m["value"])
+		if text.contains("%%"):
+			value *= 100.0
+		parts.append(text % roundi(value))
+	var unique: String = GearUniqueFactory.describe(get_unique(trinket_id))
+	if not unique.is_empty():
+		parts.append(unique)
+	return ", ".join(parts)
+
 static func is_trinket(item_id: String) -> bool:
 	return ALL.has(item_id)

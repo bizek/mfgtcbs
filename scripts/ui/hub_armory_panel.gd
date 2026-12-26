@@ -3,7 +3,8 @@ extends Control
 
 ## Armory panel — dark industrial redesign.
 ## Shows all weapon slots simultaneously as stacked cards.
-## Weapon name click → weapon picker (inline). Mod slot click → mod picker.
+## Weapon name click → weapon picker (inline). Mod slot click → mod picker. Trinket slot click →
+## trinket picker.
 
 signal close_requested
 
@@ -68,6 +69,14 @@ var _weapon_picking:  bool = false
 ## per-weapon mod picker retired 2026-08-08 along with the generic layer; this is the only one.
 var _class_mod_picking:     bool = false
 var _class_mod_target_slot: int  = 0
+## Trinket picker — inline too, and per character like the mods.
+var _trinket_picking:     bool = false
+var _trinket_target_slot: int  = 0
+## Key of the slot button pressed last ("trinket_0"), so focus can go back to it — see _remember_slot.
+var _last_slot: String = ""
+
+const SCROLL_ROOM := Vector2i(6, 4)        ## px beside / above and below the rows, see _scroll_list (6 = the theme's bar)
+var _list_scroll: ScrollContainer = null   ## the box _scroll_list built last; a view has only one
 
 ## Codex overlay
 var _codex_panel: CodexGridPanel = null
@@ -132,6 +141,10 @@ func _build_armory() -> void:
 		_build_class_mod_picker(vbox)
 		return
 
+	if _trinket_picking:
+		_build_trinket_picker(vbox)
+		return
+
 	## ── Section header
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 5)
@@ -164,18 +177,18 @@ func _build_armory() -> void:
 	accent_rule.color                 = Color(C_AMBER.r, C_AMBER.g, C_AMBER.b, 0.40)
 	vbox.add_child(accent_rule)
 
+	## The slots scroll between the pinned header and footer: three weapon cards do not fit.
+	var list: VBoxContainer = _scroll_list(vbox)
+
 	## ── Weapon cards
 	for slot in range(1, slot_count + 1):
-		_build_weapon_card(vbox, slot)
+		_build_weapon_card(list, slot)
 
 	## ── Class-mod card (task 31): per-character combo mods, independent of the weapon slots
 	if not Engine.is_editor_hint():
-		_build_class_mod_card(vbox)
-
-	## Push footer down
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(spacer)
+		_build_class_mod_card(list)
+		_build_trinket_card(list)
+	UINav.wire_scroll_follow(_list_scroll)
 
 	## ── Footer
 	_build_footer(vbox)
@@ -257,6 +270,7 @@ func _build_weapon_card(parent: Control, slot: int) -> void:
 			_lbl(name_row, "[%s]" % bhv.to_upper(), FS_XS, C_T2)
 
 	## Wire weapon picker
+	_remember_slot(name_btn, "weapon_%d" % slot)
 	var cap_slot := slot
 	name_btn.pressed.connect(func():
 		_active_slot    = cap_slot
@@ -480,6 +494,7 @@ func _build_class_mod_card(parent: Control) -> void:
 			mb.add_theme_color_override("font_color", C_T2)
 			mb.add_theme_color_override("font_hover_color", C_T1)
 		_style_btn_mod(mb, mod_col, has_mod)
+		_remember_slot(mb, "mod_%d" % mi)
 		var ci := mi
 		mb.pressed.connect(func():
 			_class_mod_picking     = true
@@ -539,8 +554,9 @@ func _build_class_mod_picker(parent: Control) -> void:
 	var mod_ids: Array = counts.keys()
 	mod_ids.sort()
 
+	var list: VBoxContainer = _scroll_list(parent)
 	if mod_ids.is_empty():
-		_lbl(parent, "No class mods owned for this class.", FS_SM, C_T2)
+		_lbl(list, "No class mods owned for this class.", FS_SM, C_T2)
 	else:
 		for mod_id: String in mod_ids:
 			var mdata: Dictionary = ClassModData.ALL.get(mod_id, {})
@@ -549,7 +565,7 @@ func _build_class_mod_picker(parent: Control) -> void:
 			var already: bool     = mod_id in equipped
 
 			var row := VBoxContainer.new()
-			parent.add_child(row)
+			list.add_child(row)
 
 			var btn := Button.new()
 			var name_txt: String = mdata.get("name", mod_id)
@@ -608,10 +624,7 @@ func _build_class_mod_picker(parent: Control) -> void:
 				populate(_pm)
 			)
 
-	## Spacer + back
-	var spc := Control.new()
-	spc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(spc)
+	UINav.wire_scroll_follow(_list_scroll)
 
 	var back := Button.new()
 	back.text = "< BACK"
@@ -626,6 +639,153 @@ func _build_class_mod_picker(parent: Control) -> void:
 		populate(_pm)
 	)
 	parent.add_child(back)
+
+
+# ── Trinket card + picker (task 34) ───────────────────────────────────────────
+## Trinkets fit any class but are worn per character. The ones nobody wears are a single stash the
+## whole roster shares, so equipping takes a copy out of it and unequipping puts it back.
+
+func _build_trinket_card(parent: Control) -> void:
+	var rule := ColorRect.new()
+	rule.custom_minimum_size   = Vector2(0, 1)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.color                 = C_B_HOT
+	parent.add_child(rule)
+
+	var hdr := HBoxContainer.new()
+	hdr.custom_minimum_size = Vector2(0, 14)
+	parent.add_child(hdr)
+	_lbl(hdr, "TRINKETS", FS_SM, C_AMBER)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.add_child(sp)
+	_lbl(hdr, "%d IN STASH" % _pm.owned_trinkets.size(), FS_XS, C_T1)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	parent.add_child(row)
+
+	for slot: int in range(_pm.trinket_slots()):
+		var worn: String = _worn_trinket(slot)
+		var filled: bool = not worn.is_empty()
+		var col: Color   = _trinket_color(worn) if filled else C_T1
+
+		var btn := Button.new()
+		btn.text                  = "* " + worn if filled else "+ TRINKET SLOT"
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment             = HORIZONTAL_ALIGNMENT_LEFT
+		btn.clip_text             = true
+		btn.add_theme_font_size_override("font_size", FS_XS)
+		btn.add_theme_color_override("font_color", col)
+		btn.add_theme_color_override("font_hover_color", col.lightened(0.3))
+		_style_btn_mod(btn, col, filled)
+		_remember_slot(btn, "trinket_%d" % slot)
+		btn.pressed.connect(func():
+			_trinket_picking     = true
+			_trinket_target_slot = slot
+			populate(_pm)
+		)
+		row.add_child(btn)
+
+
+func _build_trinket_picker(parent: Control) -> void:
+	var char_id: String = str(_pm.selected_character)
+
+	_lbl(parent, "EQUIP TRINKET - SLOT %02d" % (_trinket_target_slot + 1), FS_MD, C_AMBER)
+
+	var rule := ColorRect.new()
+	rule.custom_minimum_size   = Vector2(0, 1)
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.color                 = C_B_ACT
+	parent.add_child(rule)
+
+	var worn: String = _worn_trinket(_trinket_target_slot)
+	if not worn.is_empty():
+		var off := Button.new()
+		off.text      = "X UNEQUIP %s  (%s)" % [worn.to_upper(), TrinketData.describe(worn)]
+		off.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		off.clip_text = true
+		off.add_theme_font_size_override("font_size", FS_SM)
+		off.add_theme_color_override("font_color", C_RED_HI)
+		_style_btn_flat(off, Color(0, 0, 0, 0), C_RED_LO)
+		off.pressed.connect(func():
+			_pm.remove_character_trinket(char_id, _trinket_target_slot)
+			_trinket_picking = false
+			populate(_pm)
+		)
+		parent.add_child(off)
+
+	## The stash, best first, one row per kind
+	var list: VBoxContainer = _scroll_list(parent)
+	for rarity: String in ["epic", "rare", "uncommon"]:
+		for trinket_id: String in TrinketData.ids_of_rarity(rarity):
+			var count: int = _pm.owned_trinkets.count(trinket_id)
+			if count > 0:
+				_build_trinket_row(list, char_id, trinket_id, count)
+	if list.get_child_count() == 0:
+		_lbl(list, "No trinkets in the stash. Find them on runs and extract to keep them.",
+			FS_SM, C_T0)
+	UINav.wire_scroll_follow(_list_scroll)
+
+	var back := Button.new()
+	back.text      = "< BACK"
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	back.add_theme_font_size_override("font_size", FS_MD)
+	back.add_theme_color_override("font_color", C_T1)
+	back.add_theme_color_override("font_hover_color", C_T0)
+	_style_btn_flat(back, Color(0, 0, 0, 0), Color(0.18, 0.14, 0.10, 0.60))
+	back.pressed.connect(func():
+		_trinket_picking = false
+		populate(_pm)
+	)
+	parent.add_child(back)
+
+
+## One trinket in the picker: name and rarity pill, with what it does on the line below.
+func _build_trinket_row(parent: Control, char_id: String, trinket_id: String, count: int) -> void:
+	var col: Color = _trinket_color(trinket_id)
+
+	var row := VBoxContainer.new()
+	parent.add_child(row)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 4)
+	row.add_child(name_row)
+
+	var btn := Button.new()
+	btn.text                  = "* " + trinket_id + ("  ×%d" % count if count > 1 else "")
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.alignment             = HORIZONTAL_ALIGNMENT_LEFT
+	btn.clip_text             = true   ## lets the button shrink, or a long name pushes the pill out
+	btn.add_theme_font_size_override("font_size", FS_MD)
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", col.lightened(0.3))
+	_style_btn_mod(btn, col, true)
+	btn.pressed.connect(func():
+		_pm.set_character_trinket(char_id, _trinket_target_slot, trinket_id)
+		_trinket_picking = false
+		populate(_pm)
+	)
+	name_row.add_child(btn)
+
+	var tag: Control = Icons.rarity_tag(TrinketData.get_rarity(trinket_id))
+	if tag != null:
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		name_row.add_child(tag)
+
+	var already: bool = trinket_id in _pm.get_character_trinkets(char_id)
+	var effect: Label = _lbl(row, "  %s%s" % [TrinketData.describe(trinket_id),
+		"   [already worn]" if already else ""], FS_XS, C_T0)
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## What the selected character wears in a trinket slot ("" = empty).
+func _worn_trinket(slot: int) -> String:
+	var worn: Array = _pm.get_character_trinkets(str(_pm.selected_character))
+	return str(worn[slot]) if slot < worn.size() else ""
+
+
+func _trinket_color(trinket_id: String) -> Color:
+	return LootTables.RARITY_COLORS.get(TrinketData.get_rarity(trinket_id), C_T1)
 
 
 # ── Footer ────────────────────────────────────────────────────────────────────
@@ -808,6 +968,49 @@ func _style_picker_chrome() -> void:
 	for d in _picker_mod_descs:
 		d.add_theme_font_size_override("font_size", FS_XS)
 		d.add_theme_color_override("font_color", C_T2)
+
+
+## A list that scrolls once it outgrows the panel. Returns the box to fill; once it is filled, call
+## UINav.wire_scroll_follow(_list_scroll), or a controller cannot reach the rows below the fold.
+func _scroll_list(parent: Control) -> VBoxContainer:
+	## The box cuts off everything outside it, and the selection frame is drawn outside its button.
+	## So the box is SCROLL_ROOM larger than the rows, which stay lined up with the header and
+	## footer. On the right that room belongs to the bar, which is just as wide; RESERVE keeps it
+	## free while no bar is needed.
+	var outer: MarginContainer = _margin_box(-SCROLL_ROOM.x, -SCROLL_ROOM.y, -SCROLL_ROOM.x, -SCROLL_ROOM.y)
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(outer)
+
+	_list_scroll = ScrollContainer.new()
+	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list_scroll.vertical_scroll_mode   = ScrollContainer.SCROLL_MODE_RESERVE
+	outer.add_child(_list_scroll)
+
+	var inner: MarginContainer = _margin_box(SCROLL_ROOM.x, SCROLL_ROOM.y, 0, SCROLL_ROOM.y)
+	_list_scroll.add_child(inner)
+
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 5)
+	inner.add_child(list)
+	return list
+
+
+func _margin_box(left: int, top: int, right: int, bottom: int) -> MarginContainer:
+	var box := MarginContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("margin_left",   left)
+	box.add_theme_constant_override("margin_top",    top)
+	box.add_theme_constant_override("margin_right",  right)
+	box.add_theme_constant_override("margin_bottom", bottom)
+	return box
+
+
+## Every edit rebuilds the panel, which drops focus on the first weapon and scrolls the slot just
+## edited out of sight. This puts focus back on that slot instead.
+func _remember_slot(btn: Button, key: String) -> void:
+	btn.pressed.connect(func(): _last_slot = key)
+	if key == _last_slot:
+		btn.grab_focus.call_deferred()
 
 
 func _lbl(parent: Control, text: String, sz: int, col: Color) -> Label:

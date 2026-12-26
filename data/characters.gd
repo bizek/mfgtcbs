@@ -1,6 +1,6 @@
 ## CharacterData — Static database of all playable characters.
 ## Each entry defines base stats, starting weapon, passive ID, unlock cost, and display info.
-## Passive IDs are checked in player.gd (_apply_passive_mods, get_armor, take_damage, etc.)
+## Passive IDs are checked in player.gd (_apply_passive_mods, _physics_process, take_damage, etc.)
 class_name CharacterData
 
 ## Unlock order and costs match systems_design_part3.md.

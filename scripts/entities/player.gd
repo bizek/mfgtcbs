@@ -221,6 +221,7 @@ var _base_proj_hit_radius: float = 8.0
 var _passive_id: String = "none"
 var _bloodrage_on: bool = false   ## Ravager Bloodrage: tracked so the modifier only toggles on threshold crossings
 var _calm_hands_on: bool = false  ## Deadeye Calm Hands: same threshold-toggle pattern, top of the health bar
+var _bastion_armor: float = 0.0   ## Warden Last Bastion: the extra armor granted right now (0 = above half HP)
 var _time_since_hit: float = 999.0   ## Verdant Primal Vigor: seconds since last damage (regen-while-safe gate)
 const VERDANT_REGEN_DELAY: float = 3.0   ## Primal Vigor: regen kicks in this long after being hit
 const VERDANT_REGEN_FRAC: float = 0.04   ## …then restores this fraction of max HP per second
@@ -1303,6 +1304,23 @@ func _update_calm_hands() -> void:
 			modifier_component.sum_modifiers("All", "bonus") * 100.0])
 
 
+## Warden Last Bastion: the armor he holds, a second time, only while below half HP. Measured
+## every frame rather than on the crossing alone, so armor that comes or goes while he is wounded
+## (a level-up pick, a timed buff) is doubled too. It has to be a modifier: hits never ask
+## get_armor(), DamageCalculator sums ("Physical", "resist") itself.
+func _update_last_bastion() -> void:
+	var held: float = modifier_component.sum_modifiers("Physical", "resist") - _bastion_armor
+	var extra: float = held if health.current_hp < health.max_hp * 0.5 else 0.0
+	if is_equal_approx(extra, _bastion_armor):
+		return
+	modifier_component.remove_by_source_prefix("passive_last_bastion")
+	if extra != 0.0:
+		_add_modifier("Physical", "resist", extra, "passive_last_bastion")
+	_bastion_armor = extra
+	print("[WARDEN] last bastion %s (hp %.1f/%.1f, armor %.1f)" % [
+			"ON" if extra != 0.0 else "off", health.current_hp, health.max_hp, get_armor()])
+
+
 # --- Mod loading ---
 
 ## Builds the weapon's own ability. NO mods are baked in any more — the generic weapon-mod layer
@@ -1543,6 +1561,9 @@ func _physics_process(delta: float) -> void:
 	# Deadeye Calm Hands: +25% damage above 80% HP — the mirror image of Bloodrage.
 	elif _passive_id == "deadeye_passive":
 		_update_calm_hands()
+	# Warden Last Bastion: armor doubles below half HP.
+	elif _passive_id == "warden_passive":
+		_update_last_bastion()
 	# Verdant Primal Vigor: regenerate once out of harm's way for a few seconds.
 	elif _passive_id == "verdant_passive":
 		_time_since_hit += delta
@@ -5193,11 +5214,7 @@ func get_stat(stat_name: String) -> float:
 
 
 func get_armor() -> float:
-	var base_armor: float = modifier_component.sum_modifiers("Physical", "resist")
-	# Warden passive: double armor below 50% HP
-	if _passive_id == "warden_passive" and health.current_hp < health.max_hp * 0.5:
-		return base_armor * 2.0
-	return base_armor
+	return modifier_component.sum_modifiers("Physical", "resist")
 
 
 func is_dead() -> bool:
@@ -5818,10 +5835,11 @@ func debug_reload_balance() -> void:
 
 	modifier_component.remove_by_source_prefix("base")
 	modifier_component.remove_by_source_prefix("passive")
-	## Both are threshold-toggled and re-add themselves only on a CROSSING, so a stale flag
+	## All are threshold-toggled and re-add themselves only on a CHANGE, so a stale value
 	## would leave the character permanently without its passive after a rebuild.
 	_bloodrage_on = false
 	_calm_hands_on = false
+	_bastion_armor = 0.0
 
 	_load_character_stats()
 	_load_equipped_weapon()

@@ -7,7 +7,7 @@ The hub is a single room with seven interactive stations. The player walks betwe
 ## Stations
 
 ### Armory
-Select starting weapons, weapon mods, and artifacts for the next run. Mods attach to weapons in their mod slots (Common/Uncommon weapons: 1 slot, Rare/Epic: 2 slots, Legendary: 3 slots). This is the primary loadout screen — the combination of weapon + mods defines run identity. Script: `hub_armory_panel.gd`.
+Select starting weapons, weapon mods, and trinkets for the next run. Trinkets live in one stash that all characters share (`data/trinkets.gd`): each character wears two, a worn one leaves the stash, and swapping or removing it puts it back. Each character also has three slots for mods of their own class (`data/class_mods.gd`), which work the same way: a worn mod leaves the collection, a swap puts the old one back. This is the primary loadout screen — the combination of weapon + mods defines run identity. Script: `hub_armory_panel.gd`.
 
 ### Research Terminal
 Spend resources to activate Blueprints, permanently adding new weapons or mods to the run drop pool. Once activated, the item will appear in future drops. Blueprint cost is medium; worthwhile when a weapon or mod suits a planned build direction. Script: `hub_research_panel.gd`.

@@ -121,6 +121,10 @@ static func _wire_scroll_recursive(node: Node, scroll: ScrollContainer) -> void:
 
 
 static func _center_in_scroll(scroll: ScrollContainer, c: Control) -> void:
+	## Not for a mouse press: that focuses the button too, and scrolling then slides it out
+	## from under the cursor before the release, so the click never lands.
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
 	## Next-frame, not just deferred: focus can land mid-rebuild, before the
 	## container has laid out final positions — centering on stale geometry
 	## clamps the scroll to a garbage offset (seen as "opens scrolled to the

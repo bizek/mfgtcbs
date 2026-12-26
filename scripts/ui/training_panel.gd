@@ -559,8 +559,9 @@ func _refresh_mod_rows() -> void:
 ## Step a slot through this character's roster and apply it live.
 ##
 ## Deliberately NOT gated on ownership: this is a sandbox for judging what a mod does, and
-## requiring the drop first would defeat the point. set_character_mod consumes a copy from
-## owned_mods only if one is there, so an unowned pick just equips.
+## requiring the drop first would defeat the point. set_character_mod takes a copy from
+## owned_mods only if one is there, so an unowned pick just equips, and joins the stash when the
+## next one replaces it.
 ##
 ## Note these writes DO persist — set_character_mod calls save_data(), same as the armory.
 ## That is why GRANT ALL MODS exists next to it: with the full roster owned, any loadout you

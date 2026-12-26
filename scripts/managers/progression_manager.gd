@@ -744,16 +744,21 @@ func get_active_class_mods(char_id: String) -> Array:
 			out.append(mod_id)
 	return out
 
-## Equip a class mod into a character slot (0-indexed). Consumes one copy from owned_mods.
+## Equip a class mod into a character slot (0-indexed). Moves one copy out of owned_mods, and
+## whatever the slot held goes back in, so a swap never destroys a mod. Unlike a trinket it need
+## not be owned, because the Training Room tries out mods nobody has found yet.
 func set_character_mod(char_id: String, slot: int, mod_id: String) -> void:
 	if not character_mods.has(char_id):
 		character_mods[char_id] = []
 	while character_mods[char_id].size() <= slot:
 		character_mods[char_id].append("")
-	character_mods[char_id][slot] = mod_id
 	var idx: int = owned_mods.find(mod_id)
 	if idx >= 0:
 		owned_mods.remove_at(idx)
+	var previous: String = character_mods[char_id][slot]
+	if not previous.is_empty():
+		owned_mods.append(previous)
+	character_mods[char_id][slot] = mod_id
 	save_data()
 
 ## Remove a class mod from a character slot (0-indexed) and return it to owned_mods.
@@ -786,16 +791,22 @@ func add_trinket(trinket_id: String) -> void:
 func get_character_trinkets(char_id: String) -> Array:
 	return character_trinkets.get(char_id, [])
 
-## Equip a trinket into a character slot (0-indexed). Consumes one copy from owned_trinkets.
+## Equip a trinket into a character slot (0-indexed). Moves one copy out of owned_trinkets, and
+## whatever the slot held goes back in, so a swap never destroys a trinket. Does nothing when no
+## copy is owned: equipping it anyway would create one from nothing.
 func set_character_trinket(char_id: String, slot: int, trinket_id: String) -> void:
+	var idx: int = owned_trinkets.find(trinket_id)
+	if idx < 0:
+		return
 	if not character_trinkets.has(char_id):
 		character_trinkets[char_id] = []
 	while character_trinkets[char_id].size() <= slot:
 		character_trinkets[char_id].append("")
+	owned_trinkets.remove_at(idx)
+	var previous: String = character_trinkets[char_id][slot]
+	if not previous.is_empty():
+		owned_trinkets.append(previous)
 	character_trinkets[char_id][slot] = trinket_id
-	var idx: int = owned_trinkets.find(trinket_id)
-	if idx >= 0:
-		owned_trinkets.remove_at(idx)
 	save_data()
 
 ## Remove a trinket from a character slot (0-indexed) and return it to owned_trinkets.
