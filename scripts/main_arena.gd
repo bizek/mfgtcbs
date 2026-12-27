@@ -117,6 +117,8 @@ var _block_manager: BlockManager = null
 ## The same object as _block_manager when the level is one map of rooms; null on a stack of blocks.
 const RoomMapScript := preload("res://scripts/systems/room_map.gd")
 var _room_map: RoomMapScript = null
+const RoomDirectorScript := preload("res://scripts/systems/room_director.gd")
+var _rooms: RoomDirectorScript = null   ## a run on a room map: gates, chests, whose turn it is
 var _depth_tracker: DepthTracker = null
 ## Unit Editor (F12, debug mode). Its own OS window; hidden rather than freed on close.
 var _unit_editor: Window = null
@@ -307,6 +309,8 @@ func _ready() -> void:
 		## entrance walk to hand over control — see _run_entrance_intro.
 		var descent_bounds := Rect2(0.0, 0.0, _block_manager.level_width, _block_manager.total_height)
 		_block_manager.register_nav_with(orchestrator.flow_field)
+		if _room_map != null:
+			_shut_rooms()
 		_mark_scene_ready()
 		_run_entrance_intro(descent_bounds)
 		return
@@ -549,7 +553,7 @@ func _setup_ldtk_descent() -> void:
 		_room_map.crowd_scale = float(room_cfg.get("crowd_scale", 1.0))
 		_block_manager = _room_map
 		add_child(_room_map)
-		result = _room_map.build_map(LDTK_PATH, str(room_cfg.get("level", "")))
+		result = _room_map.build_map(LDTK_PATH, _pick_room_layout(level_id, str(room_cfg.layouts)))
 
 	if not result.ok:
 		push_error("[MainArena] Descent build failed: %s" % str(result.errors))
@@ -588,6 +592,17 @@ func _setup_ldtk_descent() -> void:
 
 	if not GameManager.training_mode:
 		_setup_descent_run(result)
+
+
+## A layout the player has not had yet. In the Training Room, the one its LAYOUT row stands on.
+func _pick_room_layout(level_id: int, path: String) -> Dictionary:
+	var layouts: Array = RoomMapScript.read_layouts(path)
+	if layouts.is_empty():
+		return {}
+	if not GameManager.training_mode:
+		GameManager.room_layout = ProgressionManager.next_room_layout(level_id, layouts.size())
+	GameManager.room_layout = posmod(GameManager.room_layout, layouts.size())
+	return layouts[GameManager.room_layout]
 
 
 ## What turns the place into a run: spawn zones, the exit and its boss, depth, events, atmosphere.
@@ -636,6 +651,24 @@ func _setup_descent_run(result: Dictionary) -> void:
 	_depth_canvas_mod.name = "DepthCanvasModulate"
 	_depth_canvas_mod.color = Color(1.0, 1.0, 1.0)
 	add_child(_depth_canvas_mod)
+
+
+## A map of rooms is played in order: gates between the rooms, a chest in each. Needs the path grid.
+func _shut_rooms() -> void:
+	var level: int = GameManager.current_level
+	var miniboss: EnemyDefinition = EnemyRegistry.get_def(LevelData.get_miniboss_id(level))
+	_rooms = RoomDirectorScript.new()
+	_rooms.name = "RoomDirector"
+	add_child(_rooms)
+	_rooms.setup(_room_map, LevelData.get_room_map(level), orchestrator.flow_field, player, miniboss.enemy_name)
+	_rooms.room_beaten.connect(_on_room_beaten)
+	_rooms.chest_opened.connect(level_up_screen.open_chest)
+
+
+func _on_room_beaten(gates_opened: int) -> void:
+	hud.flash_text("THE GATES OPEN" if gates_opened > 0 else "ROOM CLEARED", Color(1.0, 0.88, 0.5), 1.6)
+	AudioManager.play_ui("sfx_room_beaten")
+	_shake_camera(SHAKE_MEDIUM_INTENSITY, SHAKE_MEDIUM_DURATION)
 
 
 func _on_ldtk_boss_should_spawn(boss_id: String, spawn_pos: Vector2) -> void:
@@ -694,6 +727,8 @@ func _on_ldtk_exit_should_unlock() -> void:
 
 
 func _on_descent_block_entered(block_index: int) -> void:
+	if _rooms != null:
+		_rooms.enter(block_index)   ## first: it sets the phase the bosses are scaled by
 	if _room_map != null and block_index == _room_map.miniboss_section:
 		_spawn_descent_miniboss(_room_map.miniboss_pos)
 	## Trigger the descent boss the first time the player reaches the Portal block.
@@ -753,6 +788,8 @@ func _on_entity_died_for_miniboss(entity: Variant) -> void:
 		_gateway.queue_free()
 		_gateway = null
 	_open_gateway("miniboss", true)
+	if _rooms != null:
+		_rooms.beat(_room_map.miniboss_section)
 
 
 func _on_descent_boss_defeated() -> void:

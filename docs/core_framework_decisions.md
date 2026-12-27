@@ -191,7 +191,7 @@ Each biome run comprises 5 wave-phases. **Confirmed against `GameManager.PHASE_D
 
 `PHASE_NAMES` and `MAX_PHASES = 5` live alongside the durations in `scripts/managers/game_manager.gd`.
 
-> **In descent mode the clock is not the difficulty.** `phase_number` still advances on this timer because other systems hang off `phase_started` (carrier/herald resets, miniboss arming), but combat and loot scaling read `GameManager.get_effective_phase()`, which derives the 1–5 tier from **spatial depth** via `DepthTracker`. A player who descends fast meets phase-4 enemies well before the 10:30 mark. Treat the timings above as pacing intent, not as the difficulty curve.
+> **In descent mode the clock is not the difficulty.** `phase_number` still advances on this timer because other systems hang off `phase_started` (carrier/herald resets, miniboss arming), but combat and loot scaling read `GameManager.get_effective_phase()`, which derives the 1–5 tier from **spatial depth** via `DepthTracker`, or on a room map from the fights won (`RoomDirector`). A player who descends fast meets phase-4 enemies well before the 10:30 mark. Treat the timings above as pacing intent, not as the difficulty curve.
 
 ### Phase Transitions
 
@@ -303,8 +303,13 @@ at 31 (Unsettled) by passive.
 
 **Active enemies cap: 90** (`EnemySpawnManager.MAX_ENEMIES`; the 150 figure recorded here previously
 was a design target, never the shipped value). Each level plays with its share of it (`crowd_scale` in
-`LevelData`, since 2026-12-23): Cave 63, the other three descents 45, the Catacombs room map 31. A wave
+`LevelData`, since 2026-12-23): Cave 63, the other three descents 45, the room maps 31. A wave
 that finds the level full brings nobody. This prevents both performance issues and visual noise overload.
+
+**Kills that beat a fight on a room map: 35, 50, 65, 80** for the 1st, 2nd, 3rd and every later fight of
+the run (`EnemySpawnManager.ROOM_KILLS`), in the order the player takes the rooms. The player is never
+shown the number. The phase climbs with it: 1 to 4 by fights won, 3 against the miniboss, 5 against the
+final boss.
 
 > The per-minute table above is a design-era estimate and has **not** been reconciled against
 > `EnemySpawnManager`'s actual spawn loop, which derives counts from `enemies_per_spawn × difficulty ×

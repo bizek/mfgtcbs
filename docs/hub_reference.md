@@ -40,7 +40,7 @@ Spend banked **passive points** into the passive skill tree (Core + Might / Fine
 Run statistics and personal bests: runs completed, extractions, deaths, kills, deepest phase reached, loot records. Read-only. Script: `hub_records_panel.gd`.
 
 ### Launch Pad
-Start the next run. Shows what the selected character takes along (weapons, passive, class mods, worn trinkets with their effects), the destination, and a warning about unspent passive points. Script: `hub_launch_panel.gd`.
+Start the next run. Shows what the selected character takes along (weapons, passive, class mods, worn trinkets with their effects), the destination, and a warning about unspent passive points. Debug builds offer every biome twice, as its stack ("(10 BLOCKS)") and as its room map ("(ROOMS)"). Script: `hub_launch_panel.gd`.
 
 ---
 

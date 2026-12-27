@@ -394,6 +394,45 @@ func generate_choices(count: int = 3) -> Array[Dictionary]:
 	return choices
 
 
+## What a room map's chest holds: gold cards only. A level-up makes you build toward these, a chest
+## hands one over as it is, so an evolution comes without its ingredients: nothing is taken away
+## (_apply_evolution strips whatever `requires` names), and nothing has to be owned.
+## The kit's own capstone is always among them while there is one to give.
+func generate_chest_choices(count: int = 3) -> Array[Dictionary]:
+	var choices: Array[Dictionary] = []
+	var kit_id: String = ModApplicability.kit_of(ProgressionManager.selected_character)
+	for entry: Dictionary in AbilityUpgradeData.get_upgrades_for_kit(kit_id):
+		if entry.get("is_capstone", false) and _ability_rank(entry["id"]) == 0 \
+				and _owns_capstones_before(entry):
+			choices.append(entry)
+			break
+
+	var recipes: Array[Dictionary] = EVOLUTION_RECIPES.duplicate()
+	recipes.shuffle()
+	for recipe: Dictionary in recipes:
+		if choices.size() >= count:
+			break
+		if recipe["id"] in earned_evolutions:
+			continue
+		var gift: Dictionary = recipe.duplicate()
+		gift["requires"] = []
+		choices.append(gift)
+
+	## Only a run that has nearly all of them comes up short here.
+	if choices.size() < count:
+		choices.append_array(generate_choices(count - choices.size()))
+	return choices
+
+
+## A capstone can build on an earlier one ("every turn of the spin calls a bolt" is only true with
+## both). The ordinary ranks it asks for on a level-up are what a chest saves you.
+func _owns_capstones_before(entry: Dictionary) -> bool:
+	for req: String in entry.get("requires", []):
+		if AbilityUpgradeData.ALL[req].get("is_capstone", false) and _ability_rank(req) == 0:
+			return false
+	return true
+
+
 ## Are an ability upgrade's prerequisites satisfied?
 ##
 ## Counted, not membership-tested — naming an id TWICE means "at rank 2", exactly the convention

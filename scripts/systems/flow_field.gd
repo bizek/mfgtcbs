@@ -49,6 +49,8 @@ var _active: bool = false
 
 ## Static walkability: 1 = solid, built once per level load
 var _solid: PackedByteArray = PackedByteArray()
+## 1 = solid only because the ground is missing: nobody walks there, but sight and shots cross it
+var _hole: PackedByteArray = PackedByteArray()
 ## BFS distance from player cell (in cells); UNREACHED = not connected.
 ## _dist is the published field queries read; _dist_back is what the
 ## in-progress flood writes. Swapped by reference when a flood completes.
@@ -135,9 +137,11 @@ func finalize() -> void:
 	## A nav cell is walkable iff it has at least one covered source cell and
 	## zero solid source cells. Uncovered cells (outside every block) = solid.
 	var has_open: PackedByteArray = PackedByteArray()
-	var has_solid: PackedByteArray = PackedByteArray()
+	var has_wall: PackedByteArray = PackedByteArray()
+	var has_hole: PackedByteArray = PackedByteArray()
 	has_open.resize(_total)
-	has_solid.resize(_total)
+	has_wall.resize(_total)
+	has_hole.resize(_total)
 	for b: Dictionary in _blocks:
 		var mask: PackedByteArray = b.mask
 		var cw: int = b.cw
@@ -154,14 +158,18 @@ func finalize() -> void:
 				var nx: int = int((org.x + (float(sx) + 0.5) * gs - _origin.x) / NAV_CELL)
 				if nx < 0 or nx >= _cols:
 					continue
-				if mask[src_base + sx] == 1:
-					has_solid[row_base + nx] = 1
-				else:
+				if mask[src_base + sx] == 0:
 					has_open[row_base + nx] = 1
+				elif mask[src_base + sx] == LdtkLoader.NAV_HOLE:
+					has_hole[row_base + nx] = 1
+				else:
+					has_wall[row_base + nx] = 1
 
 	_solid.resize(_total)
+	_hole.resize(_total)
 	for i in _total:
-		_solid[i] = 1 if (has_solid[i] == 1 or has_open[i] == 0) else 0
+		_solid[i] = 1 if (has_wall[i] == 1 or has_hole[i] == 1 or has_open[i] == 0) else 0
+		_hole[i] = 1 if (has_hole[i] == 1 and has_wall[i] == 0) else 0
 
 	## Obstacle circles (entity-spawned props with collision): mark covered cells solid.
 	for c: Dictionary in _circles:
@@ -193,6 +201,39 @@ func finalize() -> void:
 	if GameManager.debug_mode:
 		print("[FlowField] Grid %dx%d (%d cells) from %d blocks, %d circles — rasterized in %.2f ms"
 				% [_cols, _rows, _total, _blocks.size(), _circles.size(), last_rasterize_ms])
+
+
+## Make the open floor inside `rect` solid while the level is being played: a gate falls shut across
+## a passage. Paths, sight, straight shots, blinks and spawns all ask this grid, so none of them need
+## to know about gates. Returns the cells it took, for release_cells() when the gate opens again.
+func block_rect(rect: Rect2) -> PackedInt32Array:
+	var taken := PackedInt32Array()
+	if not _active:
+		return taken
+	var from := Vector2i(((rect.position - _origin) / NAV_CELL).floor())
+	var to := Vector2i(((rect.end - _origin) / NAV_CELL).ceil())
+	for y: int in range(maxi(from.y, 0), mini(to.y, _rows)):
+		for x: int in range(maxi(from.x, 0), mini(to.x, _cols)):
+			if _solid[y * _cols + x] == 0:
+				taken.append(y * _cols + x)
+	_set_cells(taken, 1)
+	return taken
+
+
+func release_cells(cells: PackedInt32Array) -> void:
+	_set_cells(cells, 0)
+
+
+func _set_cells(cells: PackedInt32Array, solid: int) -> void:
+	for idx: int in cells:
+		_solid[idx] = solid
+	for idx: int in cells:
+		var x: int = idx % _cols
+		var y: int = int(idx / float(_cols))
+		for ny: int in range(maxi(y - 1, 0), mini(y + 2, _rows)):
+			for nx: int in range(maxi(x - 1, 0), mini(x + 2, _cols)):
+				_beside_wall[ny * _cols + nx] = 1 if _touches_wall(nx, ny) else 0
+	_pending_rebuild = true
 
 
 # ─── Per-frame ────────────────────────────────────────────────────────────────
@@ -346,13 +387,22 @@ func is_reachable(world_pos: Vector2) -> bool:
 	return _dist[idx] != UNREACHED
 
 
+## Something that stops sight and straight shots, on levels whose walls do (walls_block_sight).
+## A hole in the ground does not, though it is no more walkable than a wall.
+func is_wall(world_pos: Vector2) -> bool:
+	if not _active:
+		return false
+	var idx: int = _cell_index(world_pos)
+	return idx < 0 or (_solid[idx] == 1 and _hole[idx] == 0)
+
+
 ## False when a wall stands between the two points, on levels whose walls block sight.
 func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
 	if not walls_block_sight or not _active:
 		return true
 	var steps: int = ceili(from.distance_to(to) / NAV_CELL)
 	for i in range(1, steps):
-		if not is_walkable(from.lerp(to, float(i) / float(steps))):
+		if is_wall(from.lerp(to, float(i) / float(steps))):
 			return false
 	return true
 
@@ -415,13 +465,28 @@ func _mark_beside_walls() -> void:
 	for idx: int in _total:
 		var x: int = idx % _cols
 		var y: int = int(idx / float(_cols))
-		if x == 0 or y == 0 or x == _cols - 1 or y == _rows - 1:
+		if _is_rim(x, y):
 			_beside_wall[idx] = 1  ## the level ends here
 		if _solid[idx] == 0:
 			continue
 		for ny: int in range(maxi(y - 1, 0), mini(y + 2, _rows)):
 			for nx: int in range(maxi(x - 1, 0), mini(x + 2, _cols)):
 				_beside_wall[ny * _cols + nx] = 1
+
+
+func _is_rim(x: int, y: int) -> bool:
+	return x == 0 or y == 0 or x == _cols - 1 or y == _rows - 1
+
+
+## _mark_beside_walls' answer for one cell.
+func _touches_wall(x: int, y: int) -> bool:
+	if _is_rim(x, y):
+		return true
+	for ny: int in range(y - 1, y + 2):
+		for nx: int in range(x - 1, x + 2):
+			if _solid[ny * _cols + nx] == 1:
+				return true
+	return false
 
 
 func _gradient_dir(idx: int) -> Vector2:

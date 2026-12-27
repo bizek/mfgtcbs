@@ -3,6 +3,8 @@ class_name VFXHelpers
 ## VFXHelpers — Static utility methods for common visual effects.
 ## Avoids duplicating particle burst and expanding ring code across files.
 
+static var _sheets: Dictionary = {}   ## play_sheet's sheet path → SpriteFrames
+
 ## Creates a one-shot burst of particles at the given position and adds it to the scene.
 ## Auto-frees after the particles finish.
 static func spawn_burst(
@@ -38,6 +40,31 @@ static func spawn_burst(
 		func(): if is_instance_valid(p): p.queue_free()
 	)
 	return p
+
+## Plays the first row of a pack sheet (square cells) once, stretched over `seconds`, and frees it.
+static func play_sheet(scene_root: Node, sheet: String, pos: Vector2, cell: int, seconds: float,
+		z: int = 1, tint: Color = Color.WHITE) -> void:
+	if not _sheets.has(sheet):
+		var frames := SpriteFrames.new()
+		frames.set_animation_loop(&"default", false)
+		frames.set_animation_speed(&"default", 1.0)
+		var tex: Texture2D = load(sheet)
+		for i: int in int(tex.get_width() / float(cell)):
+			var frame := AtlasTexture.new()
+			frame.atlas = tex
+			frame.region = Rect2(i * cell, 0, cell, cell)
+			frames.add_frame(&"default", frame)
+		_sheets[sheet] = frames
+	var fx := AnimatedSprite2D.new()
+	fx.sprite_frames = _sheets[sheet]
+	fx.speed_scale = float(fx.sprite_frames.get_frame_count(&"default")) / seconds
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fx.z_index = z
+	fx.modulate = tint
+	scene_root.add_child(fx)
+	fx.global_position = pos
+	fx.animation_finished.connect(fx.queue_free)
+	fx.play()
 
 ## Creates an expanding ring that fades out — used for death bursts, explosions, void blasts.
 static func spawn_expanding_ring(

@@ -122,24 +122,27 @@ func _compute_end_position(displaced: Node2D, source: Node2D,
 				dir = (displaced.global_position - source.global_position).normalized()
 				if dir == Vector2.ZERO:
 					dir = Vector2.RIGHT
-			return _clamp_to_bounds(displaced.global_position + dir * dist)
+			return _landing(displaced.global_position + dir * dist)
 		"toward_source":
 			if not is_instance_valid(source):
 				return displaced.global_position
 			var dir := (source.global_position - displaced.global_position).normalized()
 			var clamped_dist := minf(dist, displaced.global_position.distance_to(source.global_position))
-			return _clamp_to_bounds(displaced.global_position + dir * clamped_dist)
+			return _landing(displaced.global_position + dir * clamped_dist)
 		"random_away":
 			return _compute_random_away(displaced, dist, effect.distance_min)
 		_:
 			return displaced.global_position
 
 
-func _clamp_to_bounds(pos: Vector2) -> Vector2:
+## Where a body sent to `pos` comes to rest: inside the level, on floor with room for it. Left inside
+## a wall or over a hole, it could not walk out again.
+func _landing(pos: Vector2) -> Vector2:
 	var b: Rect2 = _level_bounds()
 	pos.x = clampf(pos.x, b.position.x, b.end.x)
 	pos.y = clampf(pos.y, b.position.y, b.end.y)
-	return pos
+	var flow_field: FlowField = get_parent().flow_field
+	return pos if flow_field == null else flow_field.nearest_clear(pos)
 
 
 func _compute_random_away(displaced: Node2D, dist: float, min_dist: float) -> Vector2:
@@ -158,7 +161,7 @@ func _compute_random_away(displaced: Node2D, dist: float, min_dist: float) -> Ve
 		var spread: float = rng.randf_range(-PI * 0.5, PI * 0.5)
 		var dir := away_dir.rotated(spread)
 		var candidate := displaced.global_position + dir * dist
-		candidate = _clamp_to_bounds(candidate)
+		candidate = _landing(candidate)
 		var d_sq: float = displaced.global_position.distance_squared_to(candidate)
 		if d_sq >= min_dist_sq:
 			return candidate

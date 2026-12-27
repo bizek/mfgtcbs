@@ -36,6 +36,10 @@ const PHASE_SPAWN_MULT: Array = [1.0, 1.2, 1.5, 1.8, 2.2]
 ## How much harder an elite's touch hits than the same enemy's without the modifier.
 const ELITE_TOUCH_MULT: float = 1.5
 
+## ── Kills that beat the 1st, 2nd, 3rd, ... fight on a map of rooms ───────────
+## The player is never told. Rooms after the last entry use the last entry.
+const ROOM_KILLS: Array = [35.0, 50.0, 65.0, 80.0]
+
 ## ── Per-phase wave composition weights (index = phase_number - 1) ────────────
 ## Carrier and Herald have dedicated timers that supplement these weights.
 ## "swarmer" entries spawn as packs of 3–5 (see _spawn_single_enemy).
@@ -135,6 +139,21 @@ const RECYCLE_WALK_SLACK: float = 300.0
 const WAVE_SPAWN_META: StringName = &"wave_spawn"
 var _recycle_timer: float = RECYCLE_INTERVAL
 
+## ── Rooms (RoomDirector) ─────────────────────────────────────────────────────
+## On a map of rooms the enemies belong to the room being fought over, and between two fights nobody
+## comes. A room is about one screen, so there is no "just outside the view": they come up out of its
+## floor, and a mark on the floor announces each of them.
+const ARRIVAL_TIME: float = 0.75       ## from the mark to the enemy standing there
+const ROOM_SPAWN_GAP: float = 130.0    ## never closer to the player than this
+const ROOM_SPAWN_ATTEMPTS: int = 40
+const ARRIVAL_MARK: String = "res://assets/minifantasy/Minifantasy_Spell_Effects_II_v1.0/Spell_Effects_II/Arcane_Magic_School/Arcane_Burst/_Standalone_Effects/Burst_Cast_Only.png"
+const ARRIVAL_PUFF: String = "res://assets/minifantasy/Minifantasy_Enchanted_Companions_v1.0/Minifantasy_Enchanted_Companions_Assets/Summon_And_Banish_Effect/Summon_Companion.png"
+var by_rooms: bool = false
+var _room := Rect2()                   ## the room being fought over; empty between two fights
+var _room_crowd: float = 1.0           ## share of the enemy cap that room plays with
+var _room_least: int = 0               ## fewer enemies than this left: the next wave does not wait
+var _arrivals: Array[Dictionary] = []  ## announced, not here yet: {left, id, scene, pos, elite, wave}
+
 
 func register_spawn_zone(rect: Rect2, phase: String, density: String,
 		pool_override: String, min_dist: float) -> void:
@@ -164,9 +183,15 @@ func _process(delta: float) -> void:
 		return
 	if GameManager.current_state != GameManager.GameState.RUN_ACTIVE:
 		return
+	if by_rooms:
+		_tick_arrivals(delta)
+		if not _room.has_area():
+			return
 
 	## ── Main wave timer ──────────────────────────────────────────────────────
 	spawn_timer -= delta
+	if _crowd() < _room_least:
+		spawn_timer = 0.0
 	if spawn_timer <= 0.0:
 		_spawn_wave()
 		var difficulty: float = GameManager.difficulty_multiplier
@@ -215,6 +240,8 @@ func _process(delta: float) -> void:
 func configure_level(level_id: int) -> void:
 	max_walk = 0.0
 	crowd_scale = 1.0
+	by_rooms = false
+	rest()
 	_level_scene_cache.clear()
 	if LevelData.is_configured(level_id):
 		_level_wave_composition = LevelData.get_wave_composition(level_id)
@@ -245,9 +272,11 @@ func start_spawning(player: Node2D, bounds: Rect2) -> void:
 	spawn_enabled = true
 	spawn_timer = 3.0  ## Grace period before first wave
 	active_enemies = 0
-	## Track enemy deaths via combat signal
-	if not EventBus.on_kill.is_connected(_on_entity_killed_eb):
-		EventBus.on_kill.connect(_on_entity_killed_eb)
+	## Every death, not just every kill: on_kill stays silent when whoever dealt the blow is gone
+	## already, and an enemy that was never taken off the count would hold its place in the cap for
+	## the rest of the run.
+	if not EventBus.on_death.is_connected(_on_entity_died):
+		EventBus.on_death.connect(_on_entity_died)
 	## Reset carrier/herald pacing on each new phase
 	if not GameManager.phase_started.is_connected(_on_phase_started):
 		GameManager.phase_started.connect(_on_phase_started)
@@ -275,11 +304,10 @@ func _on_phase_started(phase: int) -> void:
 	else:
 		_final_boss_spawn_delay = -1.0
 
-func _on_entity_killed_eb(killer: Node, victim: Node) -> void:
-	## EventBus.on_kill signature: (killer, victim) — no position
-	if victim.is_in_group("enemies"):
+func _on_entity_died(entity: Node) -> void:
+	if entity.is_in_group("enemies"):
 		active_enemies -= 1
-	if victim.is_in_group("final_boss"):
+	if entity.is_in_group("final_boss"):
 		GameManager.final_boss_alive = false
 		GameManager.final_boss_defeated.emit()
 
@@ -314,17 +342,90 @@ func _spawn_from_def(enemy_id: String, scene: PackedScene, pos: Vector2,
 ## ── Wave composition ───────────────────────────────────────���─────────────────
 
 func _spawn_wave() -> void:
-	if active_enemies >= max_enemies:
-		return
-
 	var difficulty: float = GameManager.difficulty_multiplier
 	var phase_idx: int = clampi(GameManager.get_effective_phase() - 1, 0, 4)
-	var count: int = mini(int(enemies_per_spawn * difficulty * _spawn_mult(phase_idx)), max_enemies - active_enemies)
-
-	for _i in range(count):
-		if active_enemies >= max_enemies:
+	for _i in range(int(enemies_per_spawn * difficulty * _spawn_mult(phase_idx))):
+		if _is_full():
 			break
 		_spawn_single_enemy()
+
+
+## Everybody alive, and everybody already announced.
+func _crowd() -> int:
+	return active_enemies + _arrivals.size()
+
+
+func _is_full() -> bool:
+	return _crowd() >= roundi(max_enemies * _room_crowd)
+
+
+## Every enemy the waves send comes through here. In the open it is simply there, outside the view;
+## on a map of rooms it is announced first.
+func _send(enemy_id: String, scene: PackedScene, pos: Vector2, can_be_elite: bool, in_wave: bool) -> void:
+	var arrival: Dictionary = {"left": ARRIVAL_TIME, "id": enemy_id, "scene": scene, "pos": pos,
+			"elite": can_be_elite, "wave": in_wave}
+	if by_rooms:
+		_arrivals.append(arrival)
+		VFXHelpers.play_sheet(get_tree().current_scene, ARRIVAL_MARK, pos, 32, ARRIVAL_TIME, -1)
+	else:
+		_arrive(arrival)
+
+
+func _arrive(arrival: Dictionary) -> void:
+	var enemy: Node2D = _spawn_from_def(arrival.id, arrival.scene, arrival.pos,
+			_get_effective_difficulty(), arrival.elite)
+	if arrival.wave:
+		_mark_wave(enemy)
+
+
+func _tick_arrivals(delta: float) -> void:
+	for i: int in range(_arrivals.size() - 1, -1, -1):
+		var arrival: Dictionary = _arrivals[i]
+		arrival.left -= delta
+		if arrival.left <= 0.0:
+			_arrivals.remove_at(i)
+			_arrive(arrival)
+			VFXHelpers.play_sheet(get_tree().current_scene, ARRIVAL_PUFF, arrival.pos, 32, 0.4)
+
+
+## ── Rooms ────────────────────────────────────────────────────────────────────
+
+## The fight over `room` begins: `opening` enemies now, then waves until rest(). `crowd` is the share
+## of the enemy cap to play with. With fewer than `least` left the next wave comes at once.
+func wake_room(room: Rect2, opening: int, crowd: float, least: int) -> void:
+	_room = room
+	_room_crowd = crowd
+	_room_least = least
+	spawn_timer = base_spawn_interval / GameManager.difficulty_multiplier
+	for _i in range(opening):
+		if _arrivals.size() >= opening or _is_full():
+			break
+		_spawn_single_enemy()
+
+
+## Nobody else comes until the next room wakes.
+func rest() -> void:
+	_room = Rect2()
+	_room_crowd = 1.0
+	_room_least = 0
+	_arrivals.clear()
+
+
+## How many kills beat the fight that comes after `beaten` others.
+func room_kills(beaten: int) -> int:
+	var i: int = mini(beaten, ROOM_KILLS.size() - 1)
+	return roundi(BalanceOverrides.difficulty("room_kills_%d" % i, float(ROOM_KILLS[i])))
+
+
+## Open floor of the room, away from the player. (NAN, NAN) when there is none: nobody comes then.
+func _get_room_spawn_position() -> Vector2:
+	for _attempt in range(ROOM_SPAWN_ATTEMPTS):
+		var candidate := Vector2(randf_range(_room.position.x, _room.end.x),
+				randf_range(_room.position.y, _room.end.y))
+		if candidate.distance_to(player_ref.global_position) >= ROOM_SPAWN_GAP and _is_valid_spawn(candidate):
+			return candidate
+	return Vector2(NAN, NAN)
+
 
 func _pick_enemy_type() -> String:
 	var phase_idx: int = clampi(GameManager.get_effective_phase() - 1, 0, 4)
@@ -345,14 +446,15 @@ func _spawn_single_enemy() -> void:
 		return
 
 	var spawn_pos: Vector2 = _get_spawn_position()
-	var effective_difficulty: float = _get_effective_difficulty()
+	if is_nan(spawn_pos.x):
+		return
 	var enemy_id: String = _pick_enemy_type()
 	var scene: PackedScene = _get_scene_for_id(enemy_id)
 
 	if scene == null:
 		## Never built (_report_unbuilt_enemies has said so): send fodder rather than nobody.
 		if fodder_scene != null:
-			_mark_wave(_spawn_from_def("fodder", fodder_scene, spawn_pos, effective_difficulty, true))
+			_send("fodder", fodder_scene, spawn_pos, true, true)
 		return
 
 	## Swarmer-role IDs always spawn as packs of 3–5.
@@ -361,12 +463,11 @@ func _spawn_single_enemy() -> void:
 	if is_swarmer_role:
 		var pack_size: int = randi_range(3, 5)
 		for _j in range(pack_size):
-			if active_enemies >= max_enemies:
+			if _is_full():
 				break
-			_mark_wave(_spawn_from_def(enemy_id, scene, _pick_pack_offset(spawn_pos, 22.0),
-					effective_difficulty, can_elite))
+			_send(enemy_id, scene, _pick_pack_offset(spawn_pos, 22.0), can_elite, true)
 	else:
-		_mark_wave(_spawn_from_def(enemy_id, scene, spawn_pos, effective_difficulty, can_elite))
+		_send(enemy_id, scene, spawn_pos, can_elite, true)
 
 
 func _mark_wave(enemy: Node2D) -> void:
@@ -399,11 +500,11 @@ func _recycle_stragglers() -> void:
 
 
 func _spawn_enemy_at_edge(enemy_id: String, scene: PackedScene, can_be_elite: bool) -> void:
-	if active_enemies >= max_enemies:
+	if _is_full():
 		return
 	var spawn_pos: Vector2 = _get_edge_spawn_position()
-	var effective_difficulty: float = _get_effective_difficulty()
-	_spawn_from_def(enemy_id, scene, spawn_pos, effective_difficulty, can_be_elite)
+	if not is_nan(spawn_pos.x):
+		_send(enemy_id, scene, spawn_pos, can_be_elite, false)
 
 
 ## ── Boss spawn helpers ───────────────────────────────────────────────────────
@@ -504,12 +605,13 @@ func spawn_named_boss_at(boss_id: String, pos: Vector2) -> Node2D:
 
 ## Herald always spawns with a small pack of fodder or swarmers
 func _spawn_herald_pack() -> void:
-	if active_enemies >= max_enemies or herald_scene == null:
+	if _is_full() or herald_scene == null:
 		return
-	var effective_difficulty: float = _get_effective_difficulty()
+	var herald_pos: Vector2 = _get_spawn_position()
+	if is_nan(herald_pos.x):
+		return
 	## Spawn herald first
-	_mark_wave(_spawn_from_def("herald", herald_scene, _get_spawn_position(),
-		effective_difficulty, false))
+	_send("herald", herald_scene, herald_pos, false, true)
 	## Then 4–6 companions near it
 	var pack_scene: PackedScene = swarmer_scene if swarmer_scene != null else fodder_scene
 	var pack_id: String = "swarmer" if swarmer_scene != null else "fodder"
@@ -517,11 +619,12 @@ func _spawn_herald_pack() -> void:
 		return
 	var pack_size: int = randi_range(4, 6)
 	var base_pos: Vector2 = _get_spawn_position()
+	if is_nan(base_pos.x):
+		return
 	for _i in range(pack_size):
-		if active_enemies >= max_enemies:
+		if _is_full():
 			break
-		_mark_wave(_spawn_from_def(pack_id, pack_scene, _pick_pack_offset(base_pos, 30.0),
-			effective_difficulty, false))
+		_send(pack_id, pack_scene, _pick_pack_offset(base_pos, 30.0), false, true)
 
 
 ## Spawn a guaranteed-elite enemy at a specific world position.
@@ -678,6 +781,8 @@ func _pick_pack_offset(base: Vector2, spread: float) -> Vector2:
 
 
 func _get_spawn_position() -> Vector2:
+	if by_rooms:
+		return _get_room_spawn_position()
 	## Prefer zone-based when zones are registered.
 	if not _spawn_zones.is_empty():
 		var zone_pos: Vector2 = _get_zone_spawn_position()
@@ -801,6 +906,8 @@ func _view_rect() -> Rect2:
 ## Edge spawn: pick a random point near one of the 4 arena walls (for Carriers).
 ## Retries up to 8 times to find a walkable+reachable edge cell.
 func _get_edge_spawn_position() -> Vector2:
+	if by_rooms:
+		return _get_room_spawn_position()
 	## Level zones (descent / LDtk): the "arena edge" is the far end of a ~4800px stack, so a
 	## carrier placed there never reaches the player. Use the same off-screen ring as waves.
 	if not _spawn_zones.is_empty():

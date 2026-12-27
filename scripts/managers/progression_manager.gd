@@ -117,6 +117,9 @@ var cleared_characters: Array = []
 ## Stored as ints; JSON hands numbers back as floats, so load_data() re-types them.
 var unlocked_biomes: Array = [1]
 
+## Room layouts already played, level id -> their numbers (GameManager.room_layout), oldest first.
+var room_layouts_seen: Dictionary = {}
+
 ## First-run onboarding — set true once a first Caves run ends (extraction or
 ## death). Gates the FirstRunOverlay tooltip cues (scripts/ui/first_run_overlay.gd).
 var first_run_complete: bool = false
@@ -156,6 +159,7 @@ func save_data() -> void:
 		"game_cleared":           game_cleared,
 		"cleared_characters":     cleared_characters,
 		"unlocked_biomes":        unlocked_biomes,
+		"room_layouts_seen":      room_layouts_seen,
 		"first_run_complete":     first_run_complete,
 		"passive_points":         passive_points,
 		"passive_allocations":    passive_allocations,
@@ -313,6 +317,10 @@ func load_data() -> void:
 			unlocked_biomes.append(int(bid))
 	if 1 not in unlocked_biomes:   ## safety net, same as The Drifter above
 		unlocked_biomes.append(1)
+	room_layouts_seen = {}
+	var saved_layouts: Dictionary = result.get("room_layouts_seen", {})
+	for level_id: String in saved_layouts:   ## JSON made the ids strings and the numbers floats
+		room_layouts_seen[int(level_id)] = (saved_layouts[level_id] as Array).map(func(n: float) -> int: return int(n))
 	first_run_complete = bool(result.get("first_run_complete", false))
 	passive_points = int(result.get("passive_points", 0))
 	passive_allocations = result.get("passive_allocations", {})
@@ -429,6 +437,20 @@ func _migrate_v4_to_v5(data: Dictionary) -> Dictionary:
 	data["unlocked_biomes"] = LevelData.playable_ids()
 	return data
 
+## One of a biome's `count` room layouts, at random among those not played yet. Once every one has been
+## played they all come round again, except the latest. Saved at once, so that quitting a run and
+## starting over brings another one too.
+func next_room_layout(level_id: int, count: int) -> int:
+	var seen: Array = room_layouts_seen.get(level_id, [])
+	if seen.size() >= count:
+		seen = seen.slice(-1)
+	var unseen: Array = range(count).filter(func(n: int) -> bool: return n not in seen)
+	var pick: int = unseen.pick_random()
+	room_layouts_seen[level_id] = seen + [pick]
+	save_data()
+	return pick
+
+
 ## True if the launch pad may offer this biome.
 func is_biome_unlocked(level_id: int) -> bool:
 	return level_id in unlocked_biomes
@@ -520,6 +542,7 @@ func reset_save() -> void:
 	game_cleared           = false
 	cleared_characters     = []
 	unlocked_biomes        = [1]
+	room_layouts_seen      = {}
 	first_run_complete     = false
 	passive_points         = 0
 	passive_allocations    = {}

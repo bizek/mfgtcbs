@@ -446,9 +446,9 @@ func _process_linear(i: int, delta: float) -> void:
 ## Straight shots only: a lobbed one (_process_arc) goes over the wall.
 func _is_in_wall(pos: Vector2, vel: Vector2) -> bool:
 	var ff: FlowField = combat_manager.flow_field if combat_manager else null
-	if ff == null or not ff.walls_block_sight or ff.is_walkable(pos):
+	if ff == null or not ff.walls_block_sight or not ff.is_wall(pos):
 		return false
-	return not ff.is_walkable(pos - vel.normalized() * WALL_DEPTH)
+	return ff.is_wall(pos - vel.normalized() * WALL_DEPTH)
 
 
 func _process_arc(i: int, delta: float) -> void:

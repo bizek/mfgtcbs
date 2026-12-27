@@ -32,6 +32,7 @@ python tools/extract_prop_stamps.py
 
 # REQUIRED after compiling: headless loader smoke test (catches registration /
 # path / parse errors the PNG preview cannot). Exit code 0 = all blocks load.
+# Builds the stored room layouts too; `-- rooms` builds only those.
 E:\Godot\Godot_v4.6.1-stable_win64.exe --headless --path . --script res://tools/test_block_load.gd
 ```
 
@@ -200,20 +201,63 @@ cyan and red variants of every terrain piece stacked at a 336px stride.
   by `tools/gen_warp_blocks.py` rather than by hand — grids this sparse are
   easier to get right from shape primitives than from counting 81×60 characters.
 
-## Room Maps (`layout = rooms`) — on trial
+## Room Maps (`layout = rooms`)
 
-One whole level as a folded map of rooms and corridors, two to three screens wide, instead of a
-stack of 81×60 blocks. There is one so far, the Catacombs' `Map_Crypt_01`. It is undecorated on
-purpose: it exists to find out whether the layout is more fun before anyone dresses it.
+One whole level as a folded map of rooms and corridors, two to four screens wide, instead of a
+stack of 81×60 blocks. Every built biome has 60 of them next to its stack, and every run gets another
+one. Ben likes the rooms better (2026-12-26).
 
-The grid is generated, not typed. `tools/gen_crypt_map.py` places rooms, doors and free-standing
-walls by coordinate and writes the `.block`; **edit the layout there**, then:
+### The 60 layouts
+
+They are laid out ahead of time and stored in `assets/Maps/RoomLayouts/<style>.json`, so each can be
+checked before anybody plays it, and none has to be drawn while the player waits:
+
+```bash
+python tools/room_layouts.py all                     # lay out, check, draw and store every biome's (under a minute)
+python tools/room_layouts.py crypt                   # one biome's
+python tools/room_layouts.py crypt --look 1 17 23    # one picture of these maps, nothing is stored
+```
+
+Run it after every change to a room, a plan, a map laid out by hand or a painter: **nothing else
+brings the change into the game.** Then look at a few with `--look`, and run the smoke test (Commands,
+above): it builds every stored map the way the game does and must end with `ALL_OK=true`.
+
+Number 1 is the map laid out by hand (below). The other 59 come out of the script: a *plan* (which
+rooms there are and what leads where), a *room* for every part of it, places for them, passages
+between them. What does not come out, or fails a check, is thrown away and tried again. The same number
+gives the same map until one of the files changes.
+
+| To change | Edit |
+|---|---|
+| What a room looks like, or add a new one | Its maker in `tools/room_pieces.py`, listed there in `BIOMES` |
+| What leads where (two ways, a room that can be left out, ...) and how often | `PLANS`, and `plans` of the biome, in `tools/room_layouts.py` |
+| Width of the passages, space between rooms, size of the map | `BIOMES` and `MAX_CELLS` in `tools/room_layouts.py` |
+| How walls, ground and props are drawn | The painters in `tools/block_compiler.py`; blocks and rooms share them |
+
+They are not in the LDtk project and LDtk cannot open them: a level of this size is 4.5 MB there, a
+packed one 20 to 40 KB. Which one a run gets, and where to look one up: `engine_reference.md` →
+"Room maps". To walk one: Training Room → MAP, then LAYOUT.
+
+### The maps laid out by hand
+
+| Map | Laid out by | Rooms in order |
+|---|---|---|
+| `Map_Caves_01` | `tools/gen_caves_map.py` | One way: Mouth, Hollow, Shaft (Hoard beside it), Forest, Camp, Den, Throne |
+| `Map_Crypt_01` | `tools/gen_crypt_map.py` | Entry, Nave, then Gallery (Vault) and Ossuary, or Chapel and Merchant; Portal Hall |
+| `Map_NMRealm_01` | `tools/gen_nmrealm_map.py` | Landing, Causeway, then West (Reliquary) or East; Rest, Colossus, Throne |
+| `Map_Warp_01` | `tools/gen_warp_map.py` | Rift, Gate, then Tide and Rest, or Ember (Trove); Warden; Heart, in the middle of the ring |
+
+The grid is generated, not typed. The generators place rooms, doors, walls, gates and chests by
+coordinate through `tools/room_sketch.py` (`RoomSketch`) and write the `.block`; **edit the layout
+there**, then:
 
 ```bash
 python tools/gen_crypt_map.py
-python tools/block_compiler.py --preview-only blocks/crypt/Map_Crypt_01.block   # look at the PNG
-python tools/block_compiler.py blocks/crypt/Map_Crypt_01.block                  # then the smoke test
+python tools/block_compiler.py blocks/crypt/Map_Crypt_01.block   # checks it and draws the PNG: look at it
+python tools/room_layouts.py crypt                               # stores it as number 1
 ```
+
+### Sketch format
 
 Header keys a block does not have (cells are 8px):
 
@@ -223,31 +267,51 @@ player_spawn = 31,19                         # cell
 exit = 114,192                               # cell, inside the Boss room
 room = id=Nave kind=Maze rect=62,12,84,46    # cells: x,y,w,h
 marker = tag=Cinematic id=entrance at=31,12  # wall cell right above the floor: draws the doorway
+marker = id=Nave payload=gate at=76,60       # middle of a passage: shut until the Nave is beaten
+marker = id=Nave payload=chest at=103,11     # the Nave's reward
 marker = id=altar payload=altar at=60,86     # also payload=merchant and payload=miniboss
 marker = tag=LootSpawn id=vault at=200,58    # a weapon or mod is waiting here
-spawn_zone = rect=496,96,672,368 phase=Any density=Medium    # PIXELS; one per room that spawns
+decal = layer=Ethereal_Props src=128,8,4,7 at=60,20    # one prop placed by hand (RoomSketch.decal)
+spawn_zone = rect=496,96,672,368 phase=Any density=Medium    # PIXELS; one per room that is not Safe
 ```
 
 | Room `kind` | In the game |
 |---|---|
-| `Maze` | A fighting room. Give it a `spawn_zone`. |
-| `Safe` | Entry, vault, merchant. Give it no `spawn_zone`: nothing spawns there, or in corridors, but enemies still follow the player in. |
-| `PreBoss` | The miniboss appears at its marker when the player walks in, and its kill opens the gateway out. At most one. |
-| `Boss` | Exactly one. Holds the exit; the final boss appears when the player walks in. |
+| `Maze` | A fight. A number of kills the player is never told beats it, by the order in which the rooms are fought, not by room. |
+| `Safe` | Entry, treasure, merchant. Nobody rises from this floor, nor from a corridor's, but the enemies of a fight still follow the player in. |
+| `PreBoss` | The miniboss appears at its marker when the player walks in. Its death beats the room and opens the gateway out. At most one. |
+| `Boss` | Exactly one. Holds the exit; the final boss appears when the player walks in. No chest: the run ends here. |
+
+**Gates and chests** carry the id of the room that opens them. A gate fills its passage from wall to
+wall by itself, so any cell in the middle of the corridor will do. Put one into every way out of a
+fighting room, and give each of those rooms a chest. How a run plays them: `engine_reference.md` →
+"Room maps".
 
 What is checked instead of the seam rows: any size, but closed on all four sides (4 rows of wall
-above the floor, 1 column beside, 2 rows below); only `.` `,` `#`; walls between floors at least 3
-rows tall (a cap and two rows of brick); every passage at least 3 tiles wide; all floor reachable
-from `player_spawn`; no overlapping rooms. Doors and corridors on the first map are 6 to 10 cells
-wide; packs of 30 got through all five that were tested, in 4 to 8 seconds.
+above the floor, 1 column beside, 2 rows below); every passage at least 3 tiles wide; all floor
+reachable from `player_spawn`; no overlapping rooms; and that every gate can be opened, whichever
+order the player takes. Doors and corridors are 6 to 10 cells wide on all maps. In the game, packs of
+30 got through every gated passage tried, both ways, in 5 to 13 seconds: all 24 of the maps laid out by
+hand, and all 129 of 24 others.
 
-**Playing it.** `LevelData.LEVELS[id]["room_map"]` names the map and its share of the usual enemy
-cap (`crowd_scale`); `scripts/systems/room_map.gd` builds it. Debug builds offer it on the launch
-pad as its own destination right after the stack ("THE CATACOMBS  (ROOMS)"). To walk it with
-nothing in it: Training Room → MAP.
+| Style | Between two floors at least | Its own |
+|---|---|---|
+| caves | 4 rows, 2 columns of rock | Edges straight or at 45 degrees. One floor color on the whole map: no `-` (light dirt), a change of color from room to room looks wrong (Ben, 2026-12-26). |
+| crypt | 3 rows, 1 column | Straight edges only |
+| nmrealm | 3 rows, 1 column | `#` is void, `H` a brick wall, `P` a platform. Clouds drift in the void. |
+| warp | 3 rows, 3 columns | `#` is void. A hole the exact shape of a rift gets that rift: a cross of 15×15, a window of 11×11, a small cross of 7×7. No loose rift bars on the ground: a bar across the way is a gate. |
 
-**Limits.** Crypt only (each style needs its own wall drawing), and only `density = none` has been
-tried.
+The void of these two is a hole, not a wall (IntGrid `Pit`, which their blocks do not use): nobody can
+walk or dash there, but everybody sees and shoots across it. `H` and `P` stop shots too.
+
+`density` works as in a block. Props land inside rooms only, clear of everything the player walks up
+to; corridors stay bare.
+
+**Playing it.** `LevelData.LEVELS[id]["room_map"]` names the file of layouts (`layouts`), their share
+of the usual enemy cap (`crowd_scale`), what the gates look like (`gate`, one of `RoomGate.LOOKS`) and
+the colour of the chests (`chest`); `scripts/systems/room_map.gd` builds one, `room_director.gd` runs
+it. Debug builds offer it on the launch pad as its own destination right after the stack ("THE
+CATACOMBS  (ROOMS)").
 
 ## Current Limitations (v1)
 

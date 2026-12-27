@@ -42,7 +42,7 @@ Orchestrator tick order per frame: SpatialGrid rebuild → StatusEffect.tick →
 | `use_descent_mode` | Block-based vertical descent (`BlockManager` + `DepthTracker` + `LdtkLevelDirector`) instead of one monolithic level. This is the live path. |
 | `training_mode` | Flat sandbox: no waves, no phase clock, no extraction. Dummies + `training_panel.gd`. See `docs/dev_tools.md`. |
 
-In descent mode `phase_number` still advances on the wall clock (other systems depend on `phase_started` firing), but **combat and loot scaling must read `GameManager.get_effective_phase()`**, which derives the 1–5 tier from spatial depth. Never scale off `phase_number` directly.
+In descent mode `phase_number` still advances on the wall clock (other systems depend on `phase_started` firing), but **combat and loot scaling must read `GameManager.get_effective_phase()`**, which derives the 1–5 tier from spatial depth, or on a room map from the fights won (see "Room maps" below). Never scale off `phase_number` directly.
 
 ## Level Loading
 
@@ -369,6 +369,11 @@ out of it, and a dome pushes enemies to its edge every physics frame. Touching t
 `ExtractionManager.extract_now()`, which settles with no channel: the run across the block *is*
 the cost.
 
+Because a touch ends the run, a gateway must never stand in the way. On a room map it opens in the
+player's room, in sight, with 40px of open floor on every side and 72px from the doors and from every
+chest, merchant, altar, treasure and exit; for a player in a passage, in the nearest room
+(`RoomMap.pick_gateway_spot`). A passage is only 48 to 80px wide.
+
 Multipliers live in `GameManager.EXTRACTION_PAYOUT` and are **deliberately convex** — see the
 comment there for why a flat curve makes every successive push a worse bet than the last. They are
 provisional and meant to be tuned against real survival rates.
@@ -399,7 +404,7 @@ On death: all extractable loot is lost. Meta XP is granted at 25% of what a succ
 
 `ProgressionManager` owns all persistence. Save file: `user://progression.json` (JSON, written via `FileAccess`). Loaded on `_ready()`.
 
-**Serialized state**: currency (`resources`), hub upgrade IDs (`hub_upgrades`), unlocked and selected weapons, equipped mod loadout per weapon (`weapon_mods`), owned mod inventory, selected and unlocked characters, and career statistics (runs, extractions, deaths, kills, deepest phase, loot records). `CodexManager.save_data()` / `load_data()` extends this with per-combo discovery/mastery state — `ProgressionManager` calls both.
+**Serialized state**: currency (`resources`), hub upgrade IDs (`hub_upgrades`), unlocked and selected weapons, equipped mod loadout per weapon (`weapon_mods`), owned mod inventory, selected and unlocked characters, the room layouts already played (`room_layouts_seen`), and career statistics (runs, extractions, deaths, kills, deepest phase, loot records). `CodexManager.save_data()` / `load_data()` extends this with per-combo discovery/mastery state — `ProgressionManager` calls both.
 
 **Save triggers**: after successful extraction (`GameManager.on_extraction_complete`), on player death (`GameManager` run-end flow), after every hub action that mutates state (buy upgrade, equip mod, select character — each mutation method calls `save_data()` inline). Armory equip changes also save via `hub_armory_panel.gd`. No mid-run save — intentional; runs are atomic.
 
@@ -508,7 +513,9 @@ Destinations are clamped to the **live** level rect, resolved per call from
 `main_arena._get_level_bounds()` (descent block stack / LDtk level / flat arena). It used to clamp to
 hardcoded ±800×±600 flat-arena constants, which in descent mode — all-positive coords whose height
 grows with the stack — yanked displaced entities to y=600, i.e. launched them hundreds of pixels
-straight up, worse the deeper you were. Those constants survive only as a fallback.
+straight up, worse the deeper you were. Those constants survive only as a fallback. From there the
+destination moves to the nearest floor a body fits on (`_landing`): an enemy pulled over a hole or
+into a wall used to stay in it for good.
 
 ```gdscript
 var disp := DisplacementEffect.new()
@@ -685,23 +692,37 @@ In `use_descent_mode` the arena is assembled from **blocks** rather than one aut
 | Piece | File | Role |
 |-------|------|------|
 | `BlockManager` | `scripts/systems/block_manager.gd` | Selects and streams blocks. |
-| `RoomMap` | `scripts/systems/room_map.gd` | A `BlockManager` that loads ONE folded map of rooms instead of a stack (on trial, Catacombs only). Same contract: `block_bounds` = the rooms, boss room last; `section_at` is -1 in a corridor; `depth_at` = share of the walk to the exit already behind you. |
+| `RoomMap` | `scripts/systems/room_map.gd` | A `BlockManager` that builds ONE folded map of rooms instead of a stack; every built biome has 60, and each run gets another one. Same contract: `block_bounds` = the rooms, boss room last; `section_at` is -1 in a corridor; `depth_at` = share of the walk to the exit already behind you. |
+| `RoomDirector` | `scripts/systems/room_director.gd` | The order of a run on a room map: gates, chests, whose turn it is, the phase. MainArena owns it. |
+| `RoomGate`, `RoomChest` | `scripts/entities/room_gate.gd`, `room_chest.gd` | A shut passage, drawn from the biome's own pack (`LOOKS`); the reward of a beaten room. |
 | `DepthTracker` | `scripts/systems/depth_tracker.gd` | Spatial depth 0.0–1.0, pushed to `GameManager.set_descent_depth()` once per frame by MainArena. |
 | `LdtkLevelDirector` | `scripts/systems/ldtk_level_director.gd` | Level/biome sequencing. |
 | `LdtkLoader` | `scripts/systems/ldtk_loader.gd` | Parses `.ldtkl`, builds collision, spawn zones, exits, decoration. |
 | `LdtkExitZone` | `scripts/systems/ldtk_exit_zone.gd` | Block-to-block transitions. |
-| `FlowField` | `scripts/systems/flow_field.gd` | 8px navigation grid with amortized flood fill — enemy pathing through block geometry. Orchestrator-owned. Paths stay a cell off walls where there is room. `nearest_clear(pos)` = `pos`, or the closest spot a body fits: use it for anything placed at a fixed offset (bosses, their helpers and the altar's elite go through it in `EnemySpawnManager`). Room maps also switch on `walls_block_sight` (`has_line_of_sight`: straight shots stop at walls, lobbed ones fly over, enemies do not attack through them). |
+| `FlowField` | `scripts/systems/flow_field.gd` | 8px navigation grid with amortized flood fill — enemy pathing through block geometry. Orchestrator-owned. Paths stay a cell off walls where there is room. `block_rect(area)` and `release_cells(cells)` shut and open floor during a run. `nearest_clear(pos)` = `pos`, or the closest spot a body fits: use it for anything placed at a fixed offset (bosses, their helpers and the altar's elite go through it in `EnemySpawnManager`). Room maps also switch on `walls_block_sight` (`has_line_of_sight`: straight shots stop at walls, lobbed ones fly over, enemies do not attack through them). |
 | Entrance marker | entry block `.ldtkl` | The opening painted into the entry block's top wall, located by a `Marker` (tag `Cinematic`, id `entrance`) placed on it in LDtk; `BlockManager.get_entrance_position()`. Run start: `MainArena._run_entrance_intro` → `player.play_entrance_intro` walks the player out of it with input ignored, then starts the wave spawner. No marker → the walk starts at the top edge above the spawn. |
 
 **Stack ends are capped.** Every block keeps its top and bottom seam rows open so blocks stay interchangeable, so `BlockManager._add_edge_caps()` adds a 32px wall band above the first block and below the last. Blinks (`player._blink_landing`) land only on flow-field floor connected to the player, so no teleport crosses a wall out of the level.
 
 **Walls and dashes.** Every wall body uses `LdtkLoader.WALL_COLLISION_LAYER`: layers 1 and 2, which enemy and player bodies already collide with, plus 7 ("walls"). A dash switches the player's enemy bit off to pass through enemies; layer 7 is what still stops it at a wall.
 
-**Room maps.** `LevelData.LEVELS[id]["room_map"]` = `{level, crowd_scale}`; `GameManager.use_room_map` picks it over the stack (launch pad, debug builds only). The miniboss waits in the `PreBoss` room instead of ambushing at half depth, a `LootSpawn` marker holds a reward, nothing spawns in a `Safe` room or a corridor, and no wave enemy spawns more than `MAX_SPAWN_WALK` from the player on foot. Layout and format: `block_sketch_workflow.md` → "Room Maps".
+**Room maps.** `LevelData.LEVELS[id]["room_map"]` = `{layouts, crowd_scale, gate, chest}`; `GameManager.use_room_map` picks it over the stack (launch pad, debug builds only). `RoomDirector` plays it in order:
+
+- **Layouts.** `layouts` is a file of 60 maps in `assets/Maps/RoomLayouts/`, made by `tools/room_layouts.py`. A run gets a random one the player has not had yet; after the last, all of them count again except the latest (`ProgressionManager.next_room_layout`, saved at the start of the run as `room_layouts_seen`). `GameManager.room_layout` is its index; run reports (`room_layout`) and the Training Room's LAYOUT row count from 1. `LdtkLoader.load_packed_level` builds it from packed tiles in about 45ms. Code must not assume anything about a layout but the ids and kinds of its rooms: which leads where, and how many gates there are, differs.
+- **Gates.** Every passage out of a fighting room starts shut (`RoomGate`): a wall body, whose floor `FlowField.block_rect` also takes out of the path grid, so enemies, sight, shots, blinks and spawns all stop at it. A gate that has opened never shuts again, so nobody is ever locked in.
+- **Fights.** Walking into a `Maze` room starts its fight. `EnemySpawnManager.ROOM_KILLS` kills beat it (35, 50, 65, 80; Unit Editor → DIFFICULTY), counted by the order in which the rooms are fought. The player is never told the number. A room left early keeps its count. Nobody rises in a `Safe` room or a corridor, and between two fights nobody comes at all.
+- **Arrivals.** A room is about one screen, so there is no "just outside the view" (`EnemySpawnManager.by_rooms`): enemies rise from its open floor, 130px or more from the player, `ARRIVAL_TIME` after a mark on the spot. With fewer than `RoomDirector.LEAST` left the next wave comes at once.
+- **Phase.** `GameManager.room_phase` replaces depth: 1 to 4 by fights won, always 3 in the miniboss room and 5 in the boss room. Skipping an optional room makes neither boss easier.
+- **Chests.** `RoomChest` opens once its room is beaten and offers one pick out of three from `UpgradeManager.generate_chest_choices`: the kit's next capstone, and evolutions without their ingredients.
+- **Bosses.** The miniboss waits in the `PreBoss` room instead of ambushing at half depth; its death beats the room. The `Boss` room has no chest: the run ends there. Both play with 0.45 of the enemy limit.
+
+A `LootSpawn` marker holds a reward. Layout and format: `block_sketch_workflow.md` → "Room Maps".
+
+**Holes.** IntGrid `Pit` stops every body like a wall, but sight and straight shots cross it: `LdtkLoader.NAV_HOLE` in `nav_masks`, and in the `FlowField` `is_walkable()` (false on both) against `is_wall()` (false on a hole). The void round the islands of the Nightmare Realm's and the Threshold's room maps is made of it.
 
 **Crowds in doorways.** Enemies are solid to each other, and Godot refuses every move to a `CharacterBody2D` that starts the frame overlapping another body, even along a side that is free. Pressed together in a doorway they overlap by a pixel, so one caught on the corner is stuck and holds up everybody behind it. Two things prevent that wherever the flow field is active: paths stay a cell off walls, stepping aside for the corner of a doorway (`FlowField._gradient_dir`), and `enemy._let_go_when_wedged` lets an enemy that got nowhere for 0.3s pass through the others for 0.4s. "Got nowhere" is judged by ground gained: pressed bodies are not still, they are jostled to and fro at half their speed. Measured 2026-12-23 with packs of 30 sent through every block of all four biomes, both ways: 26 of 92 packs got through whole before, 276 of 276 after (three player positions), the slowest in 24s.
 
-**Enemy limit.** `EnemySpawnManager.MAX_ENEMIES` (90) is the limit in the open. A level plays with its `crowd_scale` share, named in its `LevelData` `blocks` or `room_map` entry: Cave 63, the other three stacks 45, the Catacombs room map 31. Give a new level one, or all 90 come at once: nobody gets left behind at a corner any more. The shares bring about as many enemies near the player as 90 did when 15 to 30 percent of the living were stuck (full descents, test player killing 1.1 a second); at 4 kills a second the totals are the same as before within a few percent. Bosses and the altar's elite come on top of the limit.
+**Enemy limit.** `EnemySpawnManager.MAX_ENEMIES` (90) is the limit in the open. A level plays with its `crowd_scale` share, named in its `LevelData` `blocks` or `room_map` entry: Cave 63, the other three stacks 45, the room maps 31. Give a new level one, or all 90 come at once: nobody gets left behind at a corner any more. The shares bring about as many enemies near the player as 90 did when 15 to 30 percent of the living were stuck (full descents, test player killing 1.1 a second); at 4 kills a second the totals are the same as before within a few percent. Bosses and the altar's elite come on top of the limit.
 
 **World bounds** reach combat through one seam: `CombatOrchestrator.set_world_bounds(_get_level_bounds())`, which sizes the `SpatialGrid` and the projectile pool for whichever level was built.
 
@@ -827,7 +848,7 @@ All signals flow through `EventBus` (autoload). TriggerComponent connects lazily
 | Gear | `data/trinkets.gd`, `data/factories/gear_unique_factory.gd` |
 | Loot tables | `data/loot_tables.gd` (autoload) |
 | Codex / mastery | `scripts/systems/codex_manager.gd`, `scripts/systems/mastery_applicator.gd`, `scripts/resources/codex_entry.gd`, `scripts/resources/mastery_bonus.gd`, `scripts/ui/codex_grid_panel.gd` |
-| Level loading / descent | `scripts/systems/ldtk_loader.gd`, `scripts/systems/block_manager.gd`, `scripts/systems/room_map.gd`, `scripts/systems/depth_tracker.gd`, `scripts/systems/ldtk_level_director.gd`, `scripts/systems/flow_field.gd`, `data/factories/level_data.gd` |
+| Level loading / descent | `scripts/systems/ldtk_loader.gd`, `scripts/systems/block_manager.gd`, `scripts/systems/room_map.gd`, `scripts/systems/room_director.gd`, `scripts/entities/room_gate.gd`, `scripts/entities/room_chest.gd`, `scripts/systems/depth_tracker.gd`, `scripts/systems/ldtk_level_director.gd`, `scripts/systems/flow_field.gd`, `data/factories/level_data.gd` |
 | Audio | `scripts/managers/audio_manager.gd`, `data/factories/sound_table.gd` |
 | Dev tools | `scripts/ui/anim_lab_panel.gd`, `scripts/ui/training_panel.gd`, `data/anim_overrides.json` |
 | Save file | `user://progression.json` (written by `ProgressionManager`) |

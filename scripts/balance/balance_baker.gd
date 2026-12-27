@@ -373,6 +373,9 @@ static func _bake_difficulty(edits: Dictionary, touched: Dictionary, path: Strin
 	if key.begins_with("spawn_mult_"):
 		return _bake_array_slot(edits, touched, SPAWN_MANAGER, "PHASE_SPAWN_MULT",
 				int(key.trim_prefix("spawn_mult_")), value)
+	if key.begins_with("room_kills_"):
+		return _bake_array_slot(edits, touched, SPAWN_MANAGER, "ROOM_KILLS",
+				int(key.trim_prefix("room_kills_")), value)
 
 	match key:
 		"scale_period":

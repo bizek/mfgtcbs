@@ -712,6 +712,13 @@ static func _difficulty_fields() -> Array[BalanceField]:
 			.ranged(5.0, 400.0, 5.0)
 			.described("Most enemies alive at once in the open; a level plays with its own share of it (crowd_scale in LevelData). Bosses bypass it.")
 			.applied(BalanceField.Apply.LIVE))
+	for i in range(EnemySpawnManager.ROOM_KILLS.size()):
+		out.append(BalanceField.make(BalanceOverrides.difficulty_path("room_kills_%d" % i),
+				"Fight %d" % (i + 1), float(EnemySpawnManager.ROOM_KILLS[i]), "ROOM MAPS: KILLS TO OPEN THE GATES",
+				BalanceField.Kind.INT)
+				.ranged(1.0, 300.0, 5.0)
+				.described("Kills that beat the fight and open its gates. The player never sees the number. Counts from the next room entered.")
+				.applied(BalanceField.Apply.LIVE))
 	var mults: Array = [
 		["hp_mult", "HP x", EnemySpawnManager.PHASE_HP_MULT, "ENEMY SCALING",
 				"Goes into the difficulty of every enemy spawned in phase %d: health takes half of it, speed a tenth."],

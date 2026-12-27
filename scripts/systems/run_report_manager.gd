@@ -322,6 +322,9 @@ func _finalize(outcome: String) -> void:
 
 	var report: Dictionary = {
 		"character_id": _character_id,
+		"level": GameManager.current_level,
+		## As the Training Room's LAYOUT row counts them; 0 = not a room map.
+		"room_layout": GameManager.room_layout + 1 if GameManager.use_room_map else 0,
 		"outcome": outcome,
 		"death_cause": _death_cause if outcome == "death" else "",
 		"run_time_seconds": GameManager.run_time,

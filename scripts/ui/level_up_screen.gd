@@ -1,6 +1,7 @@
 extends CanvasLayer
 
-## Level-Up Screen — Pauses game, shows 3 upgrade choices, resumes on pick
+## Level-Up Screen — Pauses game, shows 3 upgrade choices, resumes on pick.
+## A room map's chest asks its question here too (open_chest): gold cards only, no reroll, no cache.
 
 signal upgrade_selected(upgrade: Dictionary)
 
@@ -51,6 +52,10 @@ const CARD_MAX_DESC_LINES: int = 2
 var player_ref: Node2D = null
 var _choices: Array[Dictionary] = []
 var _rerolls_remaining: int = 0
+## Openings still to come, {"title", "chest"} each. Two levels can land in one frame, and so can a
+## level and a chest; each of them gets its pick, one after the other.
+var _waiting: Array[Dictionary] = []
+var _is_chest: bool = false
 
 ## ── Select-then-confirm ──────────────────────────────────────────────────────
 ## Picking used to apply the moment a card was pressed. The screen opens mid-combat while the
@@ -60,17 +65,30 @@ var _rerolls_remaining: int = 0
 ## not even know what you selected").
 ##
 ## Two independent guards, because either alone leaves a hole:
-##   • a card press now SELECTS; only the CONFIRM button applies, and it sits apart from the
-##     cards so a mash at the cursor's position cannot reach it;
+##   • a press only ever SELECTS; the CONFIRM button is the one thing that spends, and it sits
+##     apart from the rest so a mash at the cursor's position cannot reach it. That goes for
+##     everything on offer, not just the cards: the reroll and the weapon cache went off on a
+##     single press until 2026-12-26, with the reroll right between the cards and CONFIRM (Ben:
+##     "its so easy to accidentally click the reroll button on getting a level");
 ##   • presses are ignored for INPUT_LOCK after the screen opens, which catches the click that
-##     was already travelling when it appeared. Without this, the first mash still selects —
-##     harmless now, but it would make the highlight jump for no reason the player can see.
+##     was already travelling when it appeared, and every press in that time starts it over, so
+##     somebody still mashing gets no say until they stop (INPUT_LOCK_MAX at the most). The panel
+##     fades in as it runs out.
 const INPUT_LOCK: float = 0.25
+const INPUT_LOCK_MAX: float = 1.0
 
-var _selected: int = -1
+## What is picked: the index of a card, or one of these.
+const PICK_NONE: int = -1
+const PICK_REROLL: int = -2
+const PICK_WEAPON: int = -3
+
+var _selected: int = PICK_NONE
 var _confirm_btn: Button = null
-var _cards: Array[Button] = []
+var _reroll_btn: Button = null
+var _options: Dictionary = {}       ## pick → the Button that offers it
+var _offered_weapon: String = ""    ## what the weapon cache holds this time
 var _lock_timer: float = 0.0
+var _lock_cap: float = 0.0          ## what is left of INPUT_LOCK_MAX
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -78,17 +96,35 @@ func _ready() -> void:
 	## "Select", not "Pick" — the button no longer commits the choice on its own.
 	_glyph_bar = GlyphBar.build([["confirm", "Select"]])
 	$Panel/VBox.add_child(_glyph_bar)
+	_build_reroll_button()
 
 func setup(player: Node2D) -> void:
 	player_ref = player
 	player_ref.leveled_up.connect(_on_player_leveled_up)
 
 func _on_player_leveled_up(new_level: int) -> void:
-	title_label.text = "LEVEL %d!" % new_level
-	_rerolls_remaining = ProgressionManager.get_max_rerolls()
-	_selected = -1
-	_lock_timer = INPUT_LOCK
-	_choices = UpgradeManager.generate_choices(3)
+	_ask("LEVEL %d!" % new_level, false)
+
+
+## A room map's chest: three big upgrades, pick one.
+func open_chest() -> void:
+	_ask("CHEST", true)
+
+
+func _ask(title: String, chest: bool) -> void:
+	_waiting.append({"title": title, "chest": chest})
+	if not visible:
+		_open_next()
+
+
+func _open_next() -> void:
+	var offer: Dictionary = _waiting.pop_front()
+	_is_chest = offer["chest"]
+	title_label.text = offer["title"]
+	_rerolls_remaining = 0 if _is_chest else ProgressionManager.get_max_rerolls()
+	_reroll_btn.visible = not _is_chest
+	_choices = UpgradeManager.generate_chest_choices(3) if _is_chest \
+			else UpgradeManager.generate_choices(3)
 	## Visible BEFORE building: _show_choices ends with UINav.focus_first,
 	## which only considers visible controls — grabbing while the layer is
 	## still hidden finds nothing and leaves controller focus dead.
@@ -96,51 +132,92 @@ func _on_player_leveled_up(new_level: int) -> void:
 	_show_choices()
 	GameManager.enter_level_up()
 
+
+## The pick is spent: on to the next question, or back into the run.
+func _close() -> void:
+	_selected = PICK_NONE
+	visible = false
+	if _waiting.is_empty():
+		GameManager.exit_level_up()
+	else:
+		_open_next()
+
+
 func _show_choices() -> void:
 	## Clear old buttons
 	for child in choices_container.get_children():
 		child.queue_free()
+	_options.clear()
+	_selected = PICK_NONE
+	_lock_timer = INPUT_LOCK
+	_lock_cap = INPUT_LOCK_MAX
 
 	## Load pixel font for buttons (same font used by the HUD)
 	var pixel_font: FontFile = load("res://assets/fonts/m5x7.ttf")
 
 	## Create a button for each choice. All three share one height so the row reads as a row.
-	_cards.clear()
 	var card_h: float = _card_height_for(_choices, pixel_font)
 	for i in range(_choices.size()):
 		var btn := _build_choice_card(_choices[i], pixel_font, card_h)
-		btn.pressed.connect(_on_choice_pressed.bind(i))
-		UINav.apply_focus_ring(btn)
+		_add_option(i, btn)
 		choices_container.add_child(btn)
-		_cards.append(btn)
 
-	## Reroll button
-	var reroll_btn := Button.new()
-	reroll_btn.custom_minimum_size = Vector2(210, 30)
-	reroll_btn.disabled = _rerolls_remaining <= 0
-	reroll_btn.text = "Reroll  [%d left]" % _rerolls_remaining
-	reroll_btn.pressed.connect(_on_reroll_pressed)
-	UINav.apply_focus_ring(reroll_btn)
-	choices_container.add_child(reroll_btn)
+	_reroll_btn.disabled = _rerolls_remaining <= 0
+	_reroll_btn.text = "Reroll %d" % _rerolls_remaining
+	_options[PICK_REROLL] = _reroll_btn
 
 	## The commit. Separate control, below the cards, disabled until something is chosen —
 	## so nothing can be spent by a click that lands where a card happens to be.
 	_confirm_btn = Button.new()
 	_confirm_btn.custom_minimum_size = Vector2(210, 30)
-	_confirm_btn.disabled = true
-	_confirm_btn.text = "CONFIRM"
 	_confirm_btn.pressed.connect(_on_confirm_pressed)
 	UINav.apply_focus_ring(_confirm_btn)
 	choices_container.add_child(_confirm_btn)
 
-	_build_weapon_cache(pixel_font)
+	if not _is_chest:
+		_build_weapon_cache()
 	_refresh_selection()
 	UINav.focus_first(choices_container)
 
 
+func _add_option(pick: int, btn: Button) -> void:
+	btn.pressed.connect(_on_option_pressed.bind(pick))
+	UINav.apply_focus_ring(btn)
+	_options[pick] = btn
+
+
+## Small, and up beside the title: as far from CONFIRM as the panel gets. Between the two a hand
+## going for CONFIRM would land on it.
+func _build_reroll_button() -> void:
+	_reroll_btn = Button.new()
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var plate := _card_style(C_POWER, 0.16 if state == "hover" else 0.06)
+		plate.content_margin_left = 5
+		plate.content_margin_right = 5
+		plate.content_margin_top = 0
+		plate.content_margin_bottom = 0
+		_reroll_btn.add_theme_stylebox_override(state, plate)
+	title_label.add_child(_reroll_btn)
+	_reroll_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_reroll_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_reroll_btn.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_add_option(PICK_REROLL, _reroll_btn)
+
+
 func _process(delta: float) -> void:
-	if _lock_timer > 0.0:
-		_lock_timer -= delta
+	if _lock_timer <= 0.0:
+		return
+	_lock_timer -= delta
+	_lock_cap -= delta
+	$Panel.modulate.a = 1.0 - 0.6 * clampf(_lock_timer / INPUT_LOCK, 0.0, 1.0)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _lock_timer <= 0.0:
+		return
+	if (event is InputEventMouseButton or event is InputEventJoypadButton) and event.is_pressed() \
+			or event.is_action_pressed("ui_accept"):
+		_lock_timer = minf(INPUT_LOCK, _lock_cap)
 
 
 ## Repaint the cards so the chosen one is obvious, and enable the commit.
@@ -152,19 +229,24 @@ func _process(delta: float) -> void:
 ## exists to answer — "easy to accidentally select something and not even know what you
 ## selected" — and a name is unambiguous where a brightness step is not.
 func _refresh_selection() -> void:
-	for i in range(_cards.size()):
-		var chosen: bool = (i == _selected)
-		_cards[i].modulate = Color(1, 1, 1) if chosen else Color(0.55, 0.55, 0.60)
-	if _confirm_btn == null:
-		return
-	_confirm_btn.disabled = _selected < 0
-	if _selected < 0:
-		_confirm_btn.text = "PICK ONE"
-		return
+	for pick: int in _options:
+		var btn: Button = _options[pick]
+		btn.modulate = Color(1, 1, 1) if pick == _selected else Color(0.55, 0.55, 0.60)
+	_confirm_btn.disabled = _selected == PICK_NONE
 	## Measured: the longest name sampled puts this at 170px against a 210px button, but
 	## clip_text guarantees a future longer one can never push the card row wider.
 	_confirm_btn.clip_text = true
-	_confirm_btn.text = "CONFIRM:  %s" % str(_choices[_selected].get("name", ""))
+	_confirm_btn.text = "PICK ONE" if _selected == PICK_NONE else "CONFIRM:  %s" % _picked_name()
+
+
+func _picked_name() -> String:
+	match _selected:
+		PICK_REROLL:
+			return "Reroll"
+		PICK_WEAPON:
+			return str(WeaponData.ALL[_offered_weapon].get("display_name", _offered_weapon))
+	return str(_choices[_selected].get("name", ""))
+
 
 ## One choice card. A Button holding its own layout rather than a two-line `text` string, because
 ## the name and the description want different colours and Button.text can only be one.
@@ -271,7 +353,7 @@ func _card_style(accent: Color, tint: float) -> StyleBoxFlat:
 	return sb
 
 
-func _build_weapon_cache(pixel_font: FontFile) -> void:
+func _build_weapon_cache() -> void:
 	var current_weapon: String = player_ref.get_active_weapon_id()
 	var available: Array[String] = []
 	for weapon_id in ProgressionManager.unlocked_weapons:
@@ -291,8 +373,8 @@ func _build_weapon_cache(pixel_font: FontFile) -> void:
 		return
 
 	## Pick one random weapon to offer — you don't get to browse the full cache
-	var offered: String = available[randi() % available.size()]
-	var wdata: Dictionary = WeaponData.ALL[offered]
+	_offered_weapon = available[randi() % available.size()]
+	var wdata: Dictionary = WeaponData.ALL[_offered_weapon]
 
 	var sep := HSeparator.new()
 	choices_container.add_child(sep)
@@ -303,56 +385,56 @@ func _build_weapon_cache(pixel_font: FontFile) -> void:
 	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	choices_container.add_child(header)
 
-	var display: String = wdata.get("display_name", offered)
+	var display: String = wdata.get("display_name", _offered_weapon)
 	var desc: String    = wdata.get("description", "")
 	var btn := Button.new()
 	btn.text = "%s\n%s\n[Cost: 30 haul - replaces current weapon]" % [display, desc]
 	btn.custom_minimum_size = Vector2(210, 52)
 	btn.disabled = GameManager.loot_carried < WEAPON_SWAP_COST
 	btn.add_theme_color_override("font_color", Color(0.55, 0.85, 1.0))
-	btn.pressed.connect(_on_weapon_swap_pressed.bind(offered))
+	_add_option(PICK_WEAPON, btn)
 	choices_container.add_child(btn)
 
-func _on_weapon_swap_pressed(weapon_id: String) -> void:
-	if not GameManager.spend_loot(WEAPON_SWAP_COST):
-		AudioManager.play_ui("sfx_ui_error")
-		return
-	AudioManager.play_ui("sfx_ui_purchase")
-	player_ref.switch_weapon(weapon_id)
-	visible = false
-	GameManager.exit_level_up()
 
-func _on_reroll_pressed() -> void:
-	if _rerolls_remaining <= 0:
+## Pressing anything on offer SELECTS it. Nothing is spent here — see the note on INPUT_LOCK.
+func _on_option_pressed(pick: int) -> void:
+	if _lock_timer > 0.0 or _selected == pick:
 		return
-	AudioManager.play_ui("sfx_ui_click")
-	_rerolls_remaining -= 1
-	## A reroll replaces every card, so any existing selection refers to an upgrade that is no
-	## longer on offer. Clearing it also re-disables CONFIRM, which is the behaviour you want:
-	## a fresh set has to be chosen from again.
-	_selected = -1
-	_choices = UpgradeManager.generate_choices(3)
-	_show_choices()
-
-## Pressing a card SELECTS it. Nothing is spent here — see the note on INPUT_LOCK.
-func _on_choice_pressed(index: int) -> void:
-	if _lock_timer > 0.0:
-		return
-	if _selected == index:
-		return
-	_selected = index
+	_selected = pick
 	AudioManager.play_ui("sfx_ui_click")
 	_refresh_selection()
 
 
-## The only path that actually spends the level-up.
+## The only path that actually spends anything.
 func _on_confirm_pressed() -> void:
-	if _lock_timer > 0.0 or _selected < 0 or _selected >= _choices.size():
+	if _lock_timer > 0.0:
 		return
-	var upgrade: Dictionary = _choices[_selected]
-	AudioManager.play_ui("sfx_upgrade_select")
-	UpgradeManager.apply_upgrade(upgrade, player_ref)
-	upgrade_selected.emit(upgrade)
-	_selected = -1
-	visible = false
-	GameManager.exit_level_up()
+	match _selected:
+		PICK_NONE:
+			return
+		PICK_REROLL:
+			_reroll()
+		PICK_WEAPON:
+			_take_offered_weapon()
+		_:
+			var upgrade: Dictionary = _choices[_selected]
+			AudioManager.play_ui("sfx_upgrade_select")
+			UpgradeManager.apply_upgrade(upgrade, player_ref)
+			upgrade_selected.emit(upgrade)
+			_close()
+
+
+func _reroll() -> void:
+	AudioManager.play_ui("sfx_ui_click")
+	_rerolls_remaining -= 1
+	_choices = UpgradeManager.generate_choices(3)
+	_show_choices()
+
+
+func _take_offered_weapon() -> void:
+	if not GameManager.spend_loot(WEAPON_SWAP_COST):
+		AudioManager.play_ui("sfx_ui_error")
+		return
+	AudioManager.play_ui("sfx_ui_purchase")
+	player_ref.switch_weapon(_offered_weapon)
+	_close()

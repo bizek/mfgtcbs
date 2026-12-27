@@ -354,6 +354,16 @@ func _build_panel() -> void:
 	var map_id: int = GameManager.training_map_level
 	v.add_child(_button("MAP: " + ("FLAT ARENA" if map_id == 0
 			else LevelData.get_level_name(map_id).to_upper()), _cycle_map))
+	if map_id > 0:
+		var layout_row := HBoxContainer.new()
+		layout_row.add_theme_constant_override("separation", 3)
+		v.add_child(layout_row)
+		layout_row.add_child(_button("<", _cycle_layout.bind(-1), 20.0))
+		var layout_label := _label("LAYOUT %d" % (GameManager.room_layout + 1), FS, Color(1.0, 1.0, 1.0))
+		layout_label.custom_minimum_size = Vector2(118.0, 0.0)
+		layout_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		layout_row.add_child(layout_label)
+		layout_row.add_child(_button(">", _cycle_layout.bind(1), 20.0))
 
 	## AUDIT TIMING sits BELOW the mod bench on purpose. The panel scrolls, and whatever is
 	## last is what falls off the fold — the bench is used every session, the timing audit
@@ -418,6 +428,14 @@ func _cycle_map() -> void:
 		if not LevelData.get_room_map(id).is_empty():
 			stops.append(id)
 	GameManager.training_map_level = stops[(stops.find(GameManager.training_map_level) + 1) % stops.size()]
+	_reloading = true
+	Engine.time_scale = 1.0
+	get_tree().reload_current_scene()
+
+
+## The biome's room maps, one after the other. MainArena wraps the number round at both ends.
+func _cycle_layout(step: int) -> void:
+	GameManager.room_layout += step
 	_reloading = true
 	Engine.time_scale = 1.0
 	get_tree().reload_current_scene()

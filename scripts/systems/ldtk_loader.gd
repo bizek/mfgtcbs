@@ -5,7 +5,9 @@ extends Node2D
 ##
 ## Schema contract: docs/ldtk_schema.md (v1). Mismatched schema_version is rejected.
 ##
-## Public entry point: load_level(ldtk_project_path, level_identifier) -> Dictionary.
+## Public entry points, both return the same:
+##   load_level(ldtk_project_path, level_identifier)   a level of the project
+##   load_packed_level(ldtk_project_path, level_data)  a room map's layout (RoomMap)
 ##   Returns a result dict with:
 ##     ok: bool
 ##     errors: Array[String]      — fatal problems (caller should abort)
@@ -69,6 +71,9 @@ const INTGRID_PIT: int = 3
 const INTGRID_LOWCOVER: int = 4
 const INTGRID_SPAWNBLOCK: int = 5
 
+## In nav_masks: a Pit. 0 = open, 1 = solid.
+const NAV_HOLE: int = 2
+
 ## Every wall in the game uses this. Bits 1 and 2 are what enemy and player bodies already collide
 ## with; bit 7 ("walls") is there because a dash switches the player's enemy bit off, and with only
 ## that bit to stop it the player went straight through any wall thinner than a dash.
@@ -92,7 +97,7 @@ var _obstacle_nodes: Array[Node] = []
 ## One entry per contributing IntGrid layer (Collision, PropCollision). The
 ## layers use different grid sizes (8px vs 2px), so each keeps its own mask +
 ## dims and the FlowField rasterizer merges them onto the nav grid.
-## Entries: {mask: PackedByteArray (1 = solid), cw: int, ch: int, gs: int}
+## Entries: {mask: PackedByteArray (0 = open, 1 = solid, NAV_HOLE), cw: int, ch: int, gs: int}
 ## Set by BlockManager before load_level(). Marks this loader as reading one BLOCK of a descent
 ## stack rather than a whole standalone level, which changes what counts as a defect — see
 ## _validate_regions.
@@ -106,16 +111,9 @@ var nav_circles: Array[Dictionary] = []  ## Obstacle colliders: {pos: Vector2, r
 
 func load_level(ldtk_project_path: String, level_identifier: String) -> Dictionary:
 	var result: Dictionary = _empty_result()
-	nav_masks.clear()
-	nav_circles.clear()
-	_clear_children()
-
-	## --- Read project file ---
-	var project: Dictionary = _read_json(ldtk_project_path, result)
+	var project: Dictionary = _open_project(ldtk_project_path, result)
 	if not result.ok:
 		return result
-	_project_dir = ldtk_project_path.get_base_dir()
-	_index_defs(project)
 
 	## --- Locate the target level entry in worldLevels (or `levels` for embedded) ---
 	var level_entry: Dictionary = _find_level_entry(project, level_identifier)
@@ -131,7 +129,29 @@ func load_level(ldtk_project_path: String, level_identifier: String) -> Dictiona
 		level_data = _read_json(ext_path, result)
 		if not result.ok:
 			return result
+	return _build_level(level_data, result)
 
+
+## Build a level that stands in no LDtk project. `level_data` is what an .ldtkl holds, with its tiles and
+## cells packed (tools/room_layouts.py); the project lends it its tilesets.
+func load_packed_level(ldtk_project_path: String, level_data: Dictionary) -> Dictionary:
+	var result: Dictionary = _empty_result()
+	_open_project(ldtk_project_path, result)
+	return _build_level(level_data, result) if result.ok else result
+
+
+func _open_project(ldtk_project_path: String, result: Dictionary) -> Dictionary:
+	nav_masks.clear()
+	nav_circles.clear()
+	_clear_children()
+	var project: Dictionary = _read_json(ldtk_project_path, result)
+	if result.ok:
+		_project_dir = ldtk_project_path.get_base_dir()
+		_index_defs(project)
+	return project
+
+
+func _build_level(level_data: Dictionary, result: Dictionary) -> Dictionary:
 	## --- Validate schema_version BEFORE doing anything ---
 	var schema_version: int = _get_level_field_value(level_data, "schema_version", 0)
 	if schema_version != SCHEMA_VERSION:
@@ -158,8 +178,8 @@ func load_level(ldtk_project_path: String, level_identifier: String) -> Dictiona
 			"AutoLayer":
 				_render_tile_layer(layer_inst, true, result)
 			"IntGrid":
-				## IntGrid layers also carry autoLayerTiles when an auto-rule paints over them.
-				if not layer_inst.get("autoLayerTiles", []).is_empty():
+				## IntGrid layers also carry tiles when an auto-rule paints over them.
+				if layer_inst.has("packedTiles") or not layer_inst.get("autoLayerTiles", []).is_empty():
 					_render_tile_layer(layer_inst, true, result)
 				var intgrid_id: String = layer_inst.get("__identifier", "")
 				if intgrid_id == "Collision":
@@ -298,6 +318,41 @@ func _get_level_field_value(level: Dictionary, identifier: String, default_val: 
 	return default_val
 
 
+# ─── What a layer holds, packed or not ────────────────────────────────────────
+
+## [bytes unpacked, base64 of the zlib stream], as squeeze() in tools/room_layouts.py writes it.
+func _unpack(packed: Array) -> PackedByteArray:
+	return Marshalls.base64_to_raw(packed[1]).decompress(int(packed[0]), FileAccess.COMPRESSION_DEFLATE)
+
+
+## A layer's tiles, all in cells: every x, then every y, then where in the tileset, x and y.
+func _layer_tiles(layer_inst: Dictionary, is_auto: bool, tile_size: int) -> PackedInt32Array:
+	if layer_inst.has("packedTiles"):
+		return _unpack(layer_inst.packedTiles).to_int32_array()
+	## Tiles live in autoLayerTiles (auto/intgrid) or gridTiles (manual).
+	var tiles: Array = layer_inst.get("autoLayerTiles", []) if is_auto else layer_inst.get("gridTiles", [])
+	var out := PackedInt32Array()
+	out.resize(tiles.size() * 4)
+	for i: int in tiles.size():
+		var px: Array = tiles[i].get("px", [0, 0])
+		var src: Array = tiles[i].get("src", [0, 0])
+		## TODO(flip): LDtk packs flip flags in `t.f` (0/1/2/3 = none/x/y/xy).
+		##             TileMapLayer needs alternative tile IDs for flipped variants;
+		##             defer until we hit a layer that actually flips tiles.
+		for part: int in 4:
+			var at: float = px[part] if part < 2 else src[part - 2]
+			@warning_ignore("integer_division")
+			out[tiles.size() * part + i] = int(at) / tile_size
+	return out
+
+
+## A layer's IntGrid values, one per cell.
+func _layer_cells(layer_inst: Dictionary) -> PackedByteArray:
+	if layer_inst.has("packedCells"):
+		return _unpack(layer_inst.packedCells)
+	return PackedByteArray(layer_inst.get("intGridCsv", []))
+
+
 # ─── Tile / auto-layer rendering ──────────────────────────────────────────────
 
 func _render_tile_layer(layer_inst: Dictionary, is_auto: bool, result: Dictionary) -> void:
@@ -317,16 +372,15 @@ func _render_tile_layer(layer_inst: Dictionary, is_auto: bool, result: Dictionar
 		return
 	var tex: Texture2D = load(tex_path)
 
-	## Tiles live in autoLayerTiles (auto/intgrid) or gridTiles (manual). Gather them
-	## up-front so the tileset only pre-creates the atlas cells this layer references —
-	## pre-creating the whole atlas is O(cells^2) (create_tile is O(n) per call) and
+	## Gather the tiles up-front so the tileset only pre-creates the atlas cells this layer
+	## references — pre-creating the whole atlas is O(cells^2) (create_tile is O(n) per call) and
 	## dominated descent load (prop layers spent 12-21 s, two placing zero tiles).
-	var tiles: Array = layer_inst.get("autoLayerTiles", []) if is_auto else layer_inst.get("gridTiles", [])
+	var tiles: PackedInt32Array = _layer_tiles(layer_inst, is_auto, tile_size)
+	@warning_ignore("integer_division")
+	var count: int = tiles.size() / 4
 	var used_atlas: Dictionary = {}
-	for t in tiles:
-		var s: Array = t.get("src", [0, 0])
-		@warning_ignore("integer_division")
-		used_atlas[Vector2i(int(s[0]) / tile_size, int(s[1]) / tile_size)] = true
+	for i: int in count:
+		used_atlas[Vector2i(tiles[count * 2 + i], tiles[count * 3 + i])] = true
 	var godot_ts: TileSet = _build_godot_tileset(tex, tile_size, used_atlas)
 
 	## Use a TileMapLayer per LDtk layer so layer ordering / z-index is per-layer.
@@ -370,17 +424,8 @@ func _render_tile_layer(layer_inst: Dictionary, is_auto: bool, result: Dictionar
 	add_child(tml)
 	_tilemap_layers.append(tml)
 
-	for t in tiles:
-		var px: Array = t.get("px", [0, 0])
-		var src: Array = t.get("src", [0, 0])
-		@warning_ignore("integer_division")
-		var coords := Vector2i(int(px[0]) / tile_size, int(px[1]) / tile_size)
-		@warning_ignore("integer_division")
-		var atlas := Vector2i(int(src[0]) / tile_size, int(src[1]) / tile_size)
-		## TODO(flip): LDtk packs flip flags in `t.f` (0/1/2/3 = none/x/y/xy).
-		##             TileMapLayer needs alternative tile IDs for flipped variants;
-		##             defer until we hit a layer that actually flips tiles.
-		tml.set_cell(coords, 0, atlas)
+	for i: int in count:
+		tml.set_cell(Vector2i(tiles[i], tiles[count + i]), 0, Vector2i(tiles[count * 2 + i], tiles[count * 3 + i]))
 
 
 func _resolve_tileset_texture(ts_def: Dictionary) -> String:
@@ -426,20 +471,24 @@ func _build_wall_collision(layer_inst: Dictionary, result: Dictionary) -> void:
 	var cw: int = int(layer_inst.get("__cWid", 0))
 	var ch: int = int(layer_inst.get("__cHei", 0))
 	var grid_size: int = int(layer_inst.get("__gridSize", 8))
-	var csv: Array = layer_inst.get("intGridCsv", [])
-	if cw == 0 or ch == 0 or csv.size() != cw * ch:
-		_warn(result, "Collision layer dimensions invalid (cw=%d ch=%d csv=%d) — skipping wall collision." % [cw, ch, csv.size()])
+	var cells: PackedByteArray = _layer_cells(layer_inst)
+	if cw == 0 or ch == 0 or cells.size() != cw * ch:
+		_warn(result, "Collision layer dimensions invalid (cw=%d ch=%d csv=%d) — skipping wall collision." % [cw, ch, cells.size()])
 		return
 
 	## Solid cells = explicitly painted Wall (value 2) OR empty/void (value 0).
 	## Floor (value 1) is the only passable value — the user paints walkable ground,
 	## and anything unpainted is treated as a solid cave wall.
+	## A Pit (value 3) stops bodies like a wall, but one can see and shoot across it (NAV_HOLE).
 	var is_solid: PackedByteArray = PackedByteArray()
 	is_solid.resize(cw * ch)
-	for i in csv.size():
-		var v: int = int(csv[i])
-		is_solid[i] = 1 if (v == 0 or v == INTGRID_WALL) else 0
-	_nav_accumulate(is_solid, cw, ch, grid_size)
+	var nav: PackedByteArray = PackedByteArray()
+	nav.resize(cw * ch)
+	for i in cells.size():
+		var v: int = cells[i]
+		is_solid[i] = 1 if (v == 0 or v == INTGRID_WALL or v == INTGRID_PIT) else 0
+		nav[i] = NAV_HOLE if v == INTGRID_PIT else is_solid[i]
+	_nav_accumulate(nav, cw, ch, grid_size)
 	_merge_solid_grid(is_solid, cw, ch, grid_size)
 
 
@@ -449,15 +498,15 @@ func _build_paint_collision(layer_inst: Dictionary, result: Dictionary) -> void:
 	var cw: int = int(layer_inst.get("__cWid", 0))
 	var ch: int = int(layer_inst.get("__cHei", 0))
 	var grid_size: int = int(layer_inst.get("__gridSize", 8))
-	var csv: Array = layer_inst.get("intGridCsv", [])
-	if cw == 0 or ch == 0 or csv.size() != cw * ch:
-		_warn(result, "%s layer dimensions invalid (cw=%d ch=%d csv=%d) — skipping prop collision." % [PAINT_COLLISION_LAYER_NAME, cw, ch, csv.size()])
+	var cells: PackedByteArray = _layer_cells(layer_inst)
+	if cw == 0 or ch == 0 or cells.size() != cw * ch:
+		_warn(result, "%s layer dimensions invalid (cw=%d ch=%d csv=%d) — skipping prop collision." % [PAINT_COLLISION_LAYER_NAME, cw, ch, cells.size()])
 		return
 
 	var is_solid: PackedByteArray = PackedByteArray()
 	is_solid.resize(cw * ch)
-	for i in csv.size():
-		is_solid[i] = 1 if int(csv[i]) != 0 else 0
+	for i in cells.size():
+		is_solid[i] = 1 if cells[i] != 0 else 0
 	_nav_accumulate(is_solid, cw, ch, grid_size)
 	_merge_solid_grid(is_solid, cw, ch, grid_size)
 

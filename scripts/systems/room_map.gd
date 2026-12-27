@@ -9,7 +9,8 @@ extends BlockManager
 ##   depth_at       how much of the walk to the exit is behind you. On a folded map "further down
 ##                  the screen" says nothing about progress.
 ##
-## Built by tools/block_compiler.py (`layout = rooms`), listed per level in LevelData ("room_map").
+## A biome has a file full of such maps, its layouts (LevelData "room_map" → "layouts"), and every run
+## gets another one. They are laid out, checked and drawn by tools/room_layouts.py.
 ## Loaded by path (MainArena.RoomMapScript) rather than by a class name: a new global class only
 ## resolves once the editor has rescanned.
 
@@ -19,30 +20,53 @@ const CELL: int = 8
 ## far side of a wall. For scale, spawns on the crypt strip walk about 550px, 740 at the long end.
 const MAX_SPAWN_WALK: float = 900.0
 
-## Open floor the gateway's arch and its keeper need on every side.
-const GATEWAY_CLEARANCE: float = 20.0
+## Open floor a gateway needs on every side, for its arch, its keeper and a player who walks past: its
+## door ends the run at a touch. More than half the width of a passage.
+const GATEWAY_CLEARANCE: float = 40.0
+## Its distance from the doors of the room and from whatever the player wants to walk up to in there.
+const GATEWAY_KEEP_AWAY: float = 72.0
 ## Furthest above or below the player a gateway may open with its dome still on screen.
 const GATEWAY_MAX_RISE: float = 110.0
+## A spot in sight can lie across a hole. How much longer than the straight line the walk may be:
+## nav distances go square, which alone is 1.41 on a diagonal.
+const GATEWAY_DETOUR: float = 1.6
 
+## block_bounds' names (the Region's id) and kinds, in the same order.
+var room_ids: Array[String] = []
+var room_kinds: Array[String] = []
 ## The room whose entry starts the miniboss fight (-1 = none), and where it stands. A stack ambushes
 ## the player at the halfway depth milestone instead.
 var miniboss_section: int = -1
 var miniboss_pos: Vector2 = Vector2.ZERO
 ## Where a reward is waiting when the run starts.
 var loot_spots: Array[Vector2] = []
+## Shut passages, {"area", "opener"}: the opener is the id of the room to beat (RoomDirector).
+var gates: Array[Dictionary] = []
+## Room index → where its chest stands. Like a gate, a chest names its room.
+var chest_spots: Dictionary = {}
 
+var _goals: Array[Vector2] = []    ## what the player walks up to: chests, merchant, altar, treasure, exit
 var _steps_to_exit: PackedInt32Array = PackedInt32Array()   ## walking distance per cell, -1 = wall
 var _cols: int = 0
 var _spawn_steps: int = 1
 
 
-## Load the map. Returns the same dictionary as BlockManager.build_descent.
-func build_map(ldtk_project_path: String, level_id: String) -> Dictionary:
+## All the layouts in a biome's file.
+static func read_layouts(path: String) -> Array:
+	var file: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if file is Dictionary:
+		return file.layouts
+	push_error("[RoomMap] no layouts in %s, run tools/room_layouts.py" % path)
+	return []
+
+
+## Build one of read_layouts(). Returns the same dictionary as BlockManager.build_descent.
+func build_map(ldtk_project_path: String, layout: Dictionary) -> Dictionary:
 	var loader := LdtkLoader.new()
-	loader.name = level_id
+	loader.name = str(layout.get("identifier", "RoomMap"))
 	add_child(loader)
 	_loaders.append(loader)
-	var level: Dictionary = loader.load_level(ldtk_project_path, level_id)
+	var level: Dictionary = loader.load_packed_level(ldtk_project_path, layout)
 	var errors: Array = level.errors.duplicate()
 	if level.ok:
 		_read_level(level, errors)
@@ -73,15 +97,21 @@ func _read_level(level: Dictionary, errors: Array) -> void:
 		errors.append("room map has no player spawn or no exit")
 
 	var boss_room := Rect2()
+	var boss_id: String = ""
 	for region: Dictionary in level.regions:
 		if region.kind == "Boss":
 			boss_room = region.rect
+			boss_id = region.id
 			continue
 		if region.kind == "PreBoss":
 			miniboss_section = block_bounds.size()
 		block_bounds.append(region.rect)
+		room_ids.append(region.id)
+		room_kinds.append(region.kind)
 	if boss_room.has_area():
 		block_bounds.append(boss_room)   ## last: MainArena springs the boss on the last section
+		room_ids.append(boss_id)
+		room_kinds.append("Boss")
 	else:
 		errors.append("room map has no Boss room")
 	block_count = block_bounds.size()
@@ -104,11 +134,41 @@ func _place_events(level: Dictionary) -> void:
 			loot_spots.append(marker.position)
 		elif marker.tag == "EventTrigger" and marker.payload == "miniboss":
 			miniboss_pos = marker.position
+		elif marker.tag == "EventTrigger" and marker.payload == "gate":
+			gates.append({"area": _passage_at(marker.position), "opener": marker.id})
+		elif marker.tag == "EventTrigger" and marker.payload == "chest":
+			chest_spots[room_ids.find(marker.id)] = marker.position
 		elif marker.tag == "EventTrigger":
 			var anchor: Dictionary = marker.duplicate()
 			anchor["block_index"] = section_at(marker.position)
 			anchor["depth_ratio"] = depth_at(marker.position)
 			_event_anchors.append(anchor)
+			_goals.append(marker.position)
+	_goals.append_array(loot_spots)
+	_goals.append_array(chest_spots.values())
+	_goals.append(_portal_pos)
+
+
+## The stretch of passage a gate standing at `pos` has to fill, from wall to wall.
+func _passage_at(pos: Vector2) -> Rect2:
+	var across: Rect2 = _open_band(pos, Vector2.RIGHT)
+	var down: Rect2 = _open_band(pos, Vector2.DOWN)
+	return across if across.size.x <= down.size.y else down
+
+
+## The open floor to both sides of `pos` along `dir`, three cells deep. Not less: a shot only stops
+## once it is a cell inside a wall, so the fast ones would slip through a thin gate between two frames.
+func _open_band(pos: Vector2, dir: Vector2) -> Rect2:
+	var cell := Rect2((pos / CELL).floor() * CELL, Vector2(CELL, CELL))
+	var side := Vector2(dir.y, dir.x) * CELL
+	var band := Rect2(cell.position - side, cell.size + side * 2.0)
+	for line: int in [-1, 0, 1]:
+		for way: float in [-1.0, 1.0]:
+			var at := Rect2(cell.position + side * line, cell.size)
+			while _steps_from(at.get_center()) >= 0:
+				band = band.merge(at)
+				at.position += dir * way * CELL
+	return band
 
 
 # ─── Where the player is ──────────────────────────────────────────────────────
@@ -172,10 +232,21 @@ func register_spawn_zones_with(spawn_manager: Node) -> void:
 	spawn_manager.max_walk = MAX_SPAWN_WALK
 
 
-## The furthest open floor within `reach` that the player can see from `from`: leaving is a run
-## across the room, in plain sight. Same shape as MainArena._pick_gateway_spot; {} when boxed in.
+## Where a gateway opens for a player who stands at `from`: always in a room, never in a passage, where
+## nobody could get past it. Same shape as MainArena._pick_gateway_spot.
 func pick_gateway_spot(from: Vector2, flow_field: FlowField, reach: float) -> Dictionary:
-	var best := Vector2.ZERO
+	var spot: Vector2 = _furthest_in_sight(from, flow_field, reach)
+	if spot == Vector2.INF:
+		spot = _nearest_on_foot(flow_field)
+	return {} if spot == Vector2.INF else {"pos": spot, "face_left": spot.x > from.x}
+
+
+## The furthest place for it within `reach` that the player can see in the room they are in: leaving is
+## a run across the room, in plain sight, and not round a hole (the path grid measures walks to the
+## player). INF when there is none, as in a passage.
+func _furthest_in_sight(from: Vector2, flow_field: FlowField, reach: float) -> Vector2:
+	var room: int = section_at(from)
+	var best := Vector2.INF
 	var best_dist: float = 0.0
 	for dy: int in range(-int(GATEWAY_MAX_RISE), int(GATEWAY_MAX_RISE) + 1, CELL):
 		for dx: int in range(-int(reach), int(reach) + 1, CELL):
@@ -183,17 +254,35 @@ func pick_gateway_spot(from: Vector2, flow_field: FlowField, reach: float) -> Di
 			var dist: float = offset.length()
 			if dist > reach or dist <= best_dist:
 				continue
-			if _is_open(from + offset, flow_field) and flow_field.has_line_of_sight(from, from + offset):
+			if flow_field.get_distance_cells(from + offset) * CELL > dist * GATEWAY_DETOUR + CELL:
+				continue
+			if _fits_gateway(from + offset, room, flow_field) and flow_field.has_line_of_sight(from, from + offset):
 				best = from + offset
 				best_dist = dist
-	if best_dist <= 0.0:
-		return {}
-	return {"pos": best, "face_left": best.x > from.x}
+	return best
 
 
-func _is_open(pos: Vector2, flow_field: FlowField) -> bool:
+## The place for it with the shortest walk, in whichever room that is.
+func _nearest_on_foot(flow_field: FlowField) -> Vector2:
+	var best := Vector2.INF
+	var least: int = _steps_to_exit.size()
+	for room: int in block_count:
+		var box: Rect2 = block_bounds[room]
+		for y: int in range(int(box.position.y), int(box.end.y), CELL * 2):
+			for x: int in range(int(box.position.x), int(box.end.x), CELL * 2):
+				var walk: int = flow_field.get_distance_cells(Vector2(x, y))
+				if walk >= 0 and walk < least and _fits_gateway(Vector2(x, y), room, flow_field):
+					best = Vector2(x, y)
+					least = walk
+	return best
+
+
+func _fits_gateway(spot: Vector2, room: int, flow_field: FlowField) -> bool:
 	for y: int in [-1, 0, 1]:
 		for x: int in [-1, 0, 1]:
-			if not flow_field.is_reachable(pos + Vector2(x, y) * GATEWAY_CLEARANCE):
+			if not flow_field.is_reachable(spot + Vector2(x, y) * GATEWAY_CLEARANCE):
 				return false
-	return true
+			var further: Vector2 = spot + Vector2(x, y) * GATEWAY_KEEP_AWAY
+			if section_at(further) != room and flow_field.is_reachable(further):
+				return false
+	return _goals.all(func(goal: Vector2) -> bool: return goal.distance_to(spot) >= GATEWAY_KEEP_AWAY)

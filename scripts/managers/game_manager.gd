@@ -23,6 +23,10 @@ var training_mode: bool = false
 ## Set by the launch pad's DESTINATION button, which only offers it in debug builds.
 var use_room_map: bool = false
 
+## Which of the biome's room layouts is being played, from 0. A run gets a new one from MainArena, the
+## Training Room's LAYOUT row leafs through them.
+var room_layout: int = 0
+
 ## Training room only (its MAP button): the level whose room map to stand in; 0 = the flat arena.
 var training_map_level: int = 0
 
@@ -87,12 +91,18 @@ var descent_depth_progress: float = 0.0
 func set_descent_depth(progress: float) -> void:
 	descent_depth_progress = clampf(progress, 0.0, 1.0)
 
+## On a map of rooms the phase climbs with the rooms beaten instead (RoomDirector sets it), so the
+## next room is harder than the last one whichever way the player goes. 0 = go by depth.
+var room_phase: int = 0
+
 ## Returns the phase tier (1-5) that combat/loot scaling should use. In descent
-## mode this is derived from spatial depth; everywhere else it's the wall-clock
-## phase_number.
+## mode this is derived from spatial depth, or from the rooms beaten on a map of
+## rooms; everywhere else it's the wall-clock phase_number.
 func get_effective_phase() -> int:
 	if not use_descent_mode:
 		return phase_number
+	if room_phase > 0:
+		return room_phase
 	return clampi(int(descent_depth_progress * float(MAX_PHASES)) + 1, 1, MAX_PHASES)
 
 ## Difficulty scaling — time-based for prototype
@@ -317,6 +327,7 @@ func start_run() -> void:
 	phase_duration = phase_duration_for(0)
 	run_time = 0.0
 	kills = 0
+	room_phase = 0
 	difficulty_multiplier = 1.0
 	extraction_window_active = false
 	is_paused = false

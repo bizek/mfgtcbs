@@ -33,7 +33,7 @@ add a 13th character or a 25th enemy and it appears with no edit to the tool:
 | **COMBOS** | Every phase of every kit's light / heavy / channel graph and Q/E skills: cancel window, hit frame, telegraph speed, AoE damage / radius / forward offset, projectile count / speed / pierce / range, ground-zone radius / duration / tick, heals, shields |
 | **WEAPONS** | All 42: damage, attack speed, projectile speed / lifetime / count / spread, AoE, blueprint price |
 | **ENEMIES** | All 71: HP, contact damage, move speed, armor, XP, drop chance, knockback taken. Preferred range only for those that shoot, attack interval only for those with an attack, reveal distance only for those that hide |
-| **DIFFICULTY** | Phase durations, the difficulty ramp, per-phase HP, touch-damage and spawn multipliers, the enemy cap (each level plays with its `crowd_scale` share of it) |
+| **DIFFICULTY** | Phase durations, the difficulty ramp, per-phase HP, touch-damage and spawn multipliers, the enemy cap (each level plays with its `crowd_scale` share of it), the kills that open the gates of a room map |
 
 ### How a change reaches the game
 
@@ -135,7 +135,8 @@ Panel controls (F11 hides the panel):
 | Control | What it does |
 |---|---|
 | **CLASS ◀ ▶** | Swap character live. Reloads the room — sprite, kit, weapon, passives, dash style all rebuild clean. |
-| **MAP** | Flat arena, or a biome's room map (`LevelData` `room_map`) with nothing living in it: for walking the layout, and for trying a kit against walls and doorways. Reloads the room, and stays put through a class swap. DUMMIES and PACK skip spots inside a wall, so a small room gets fewer. |
+| **MAP** | Flat arena, or a biome's room map (`LevelData` `room_map`, all four built biomes) with nothing in it, no enemies, gates or chests: for walking the layout, and for trying a kit against walls, holes and doorways. Reloads the room, and stays put through a class swap. DUMMIES and PACK skip spots inside a wall, so a small room gets fewer. |
+| **LAYOUT ◀ ▶** | Only on a room map: which of the biome's 60 layouts to stand in. The numbers are those of the run reports (`room_layout`) and of `tools/room_layouts.py`. Looking at one here does not count as having played it. |
 | **DUMMIES** | Respawn the stationary row. They never die (HP is pinned every frame) and deal no damage. |
 | **HIT BACK** | Dummies deal contact damage. **Required** for testing Guard, Reckoning, or anything that reacts to being hit. |
 | **PACK** | Spawn 8 live fodder that actually chase — pathing, knockback, AoE, charm tests. |

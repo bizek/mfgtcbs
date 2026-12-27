@@ -97,6 +97,18 @@ function passes a category — no new sample, no new wiring. Pet ATTACKS are del
 
 ---
 
+## Room Maps
+
+All three borrow an existing file (`sound_table.gd`) until they get their own.
+
+| ID | Category | Trigger | Priority | Notes |
+|---|---|---|---|---|
+| `sfx_gate_open` | World | `RoomGate.open()`, at the gate | P2 | Borrowed: `block.ogg`, ten semitones down. Wants something heavy that sinks into the floor. |
+| `sfx_room_beaten` | UI | `RoomDirector.room_beaten` | P2 | Borrowed: `extraction_channel_complete.ogg`. |
+| `sfx_chest_open` | Pickup | The player opens a `RoomChest` | P2 | Borrowed: `pickup_keystone.ogg`. |
+
+---
+
 ## Level-Up & Progression
 
 | ID | Category | Trigger | Priority | Notes |

@@ -281,6 +281,20 @@ const ALL: Dictionary = {
 		"volume_db": -8.0,
 	},
 
+	# ── Room maps (RoomDirector) — borrowed files until they get their own ──
+	"sfx_gate_open": {
+		"streams": ["res://assets/audio/sfx/combat/block.ogg"],
+		"volume_db": -6.0, "pitch_semitones": -10.0, "pitch_variance": 0.05, "positional": true,
+	},
+	"sfx_room_beaten": {
+		"streams": ["res://assets/audio/sfx/extraction/extraction_channel_complete.ogg"],
+		"volume_db": -8.0, "max_per_frame": 1, "pitch_variance": 0.0,
+	},
+	"sfx_chest_open": {
+		"streams": ["res://assets/audio/sfx/pickup/pickup_keystone.ogg"],
+		"volume_db": -5.0, "max_per_frame": 1, "pitch_variance": 0.0,
+	},
+
 	# ── Extraction lifecycle (P1: complete; P2: rest — real assets) ─────────
 	"sfx_extraction_warning": {
 		"streams": ["res://assets/audio/sfx/extraction/extraction_warning.ogg"],

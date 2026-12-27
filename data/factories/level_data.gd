@@ -70,6 +70,13 @@ const LEVELS: Dictionary = {
 				"Block_Caves_15_Gauntlet",
 			],
 		},
+		## Room map: see level 2.
+		"room_map": {
+			"layouts": "res://assets/Maps/RoomLayouts/caves.json",
+			"crowd_scale": 0.35,
+			"gate": "skull_spears",
+			"chest": 1,            ## red
+		},
 		## Maps level-specific enemy IDs to their .tscn paths.
 		## IDs not listed here fall back to EnemySpawnManager's base scene lookup.
 		"scene_map": {
@@ -135,15 +142,18 @@ const LEVELS: Dictionary = {
 				"Block_Crypt_10_Antechambers",
 			],
 		},
-		## ── Room map (on trial) ──────────────────────────────────────────────
+		## ── Room map ─────────────────────────────────────────────────────────
 		## The same biome as ONE folded map of rooms instead of a stack of blocks
-		## (scripts/systems/room_map.gd, laid out by tools/gen_crypt_map.py). Debug builds offer
-		## it on the launch pad next to the stack, so the two can be played against each other.
+		## (scripts/systems/room_map.gd). Debug builds offer it on the launch pad next to the stack,
+		## so the two can be played against each other.
 		"room_map": {
-			"level": "Map_Crypt_01",
+			## Every run plays another one of these (tools/room_layouts.py).
+			"layouts": "res://assets/Maps/RoomLayouts/crypt.json",
 			## Lower than the stack's, because rooms put everybody close: this brings as many near the
 			## player as the stack does (13 against 12, over a full descent).
 			"crowd_scale": 0.35,
+			"gate": "tentacles",   ## what shuts the passages (RoomGate.LOOKS)
+			"chest": 5,            ## colour of the chests (RoomChest): white and gold
 		},
 		"scene_map": {
 			"crypt_fodder":        "res://scenes/enemies/crypt_fodder.tscn",
@@ -211,6 +221,13 @@ const LEVELS: Dictionary = {
 				"Block_NMRealm_08_Straits",
 				"Block_NMRealm_09_Fields",
 			],
+		},
+		## Room map: see level 2.
+		"room_map": {
+			"layouts": "res://assets/Maps/RoomLayouts/nmrealm.json",
+			"crowd_scale": 0.35,
+			"gate": "columns",
+			"chest": 4,            ## purple
 		},
 		"scene_map": {
 			"nm_fodder":      "res://scenes/enemies/nm_fodder.tscn",
@@ -286,6 +303,13 @@ const LEVELS: Dictionary = {
 				"Block_Warp_08_Spill",
 				"Block_Warp_09_Shatter",
 			],
+		},
+		## Room map: see level 2.
+		"room_map": {
+			"layouts": "res://assets/Maps/RoomLayouts/warp.json",
+			"crowd_scale": 0.35,
+			"gate": "rifts",
+			"chest": 3,            ## green
 		},
 		"scene_map": {
 			"th_fodder":      "res://scenes/enemies/th_fodder.tscn",
@@ -365,7 +389,7 @@ static func get_blocks(level_id: int) -> Dictionary:
 	return get_level(level_id).get("blocks", {})
 
 
-## A level's room map ({level, crowd_scale}), or {} when it only has a block stack.
+## A level's room map ({layouts, crowd_scale, gate, chest}), or {} when it only has a block stack.
 static func get_room_map(level_id: int) -> Dictionary:
 	return get_level(level_id).get("room_map", {})
 

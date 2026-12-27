@@ -21,21 +21,26 @@ Sketch format (line-based, `key = value`, repeatable keys):
     grid:
     <60 rows x 81 chars>
 
-`layout = rooms` compiles one whole map of rooms and corridors instead of a stackable strip
-block (crypt only so far). The grid may be any size, is closed on all four sides, and the
-header gains:
+`layout = rooms` is one whole map of rooms and corridors instead of a stackable strip block. It is
+checked and previewed here but is no part of the LDtk project: tools/room_layouts.py stores it for the
+game. The grid may be any size, is closed on all four sides, and the header gains:
 
     layout = rooms
     player_spawn = 31,19                     # cell
     exit = 114,192                           # cell, must be inside the Boss room
     room = id=Nave kind=Maze rect=62,12,84,46    # cells; kind = Maze|PreBoss|Boss|Safe
     marker = tag=Cinematic id=entrance at=31,12  # wall cell above the floor: draws the doorway
+    decal = layer=Ethereal_Props src=128,8,4,7 at=60,20   # one piece of a prop sheet, by hand:
+                                             # src = px, px, cells, cells; at = top left cell
 
 Grid legend:
     .  floor (walkable)
     ,  floor + SpawnBlock (walkable, enemies won't spawn on it)
     -  light dirt path/corridor floor (walkable)
-    #  solid rock (border columns, ridges, pillars, bands — auto-tiled)
+    #  solid rock (border columns, ridges, pillars, bands — auto-tiled); in nmrealm and warp the
+       void round the land
+    P  raised platform, W  ruined wall (nmrealm)        H  brick wall, solid (nmrealm rooms)
+    B  blue ground, R  red ground (warp)
 
 Usage:
     python tools/block_compiler.py blocks/caves/03_choke_a.block [more.block ...]
@@ -66,9 +71,16 @@ SOLID = {"#"}
 PLATFORM = "P"        # nmrealm only: raised platform (solid, on top of island floor)
 RUINWALL = "W"        # nmrealm only: ruined wall line (walkable decor, like Ben's)
 LEGEND = WALKABLE | SOLID | {PLATFORM, RUINWALL}
+BRICKWALL = "H"       # nmrealm room maps only: a standing wall (solid)
+ROOM_LEGEND = {       # `layout = rooms`: what each style can draw
+    "caves": {".", ",", "#"},
+    "crypt": {".", ",", "#"},
+    "nmrealm": {".", ",", "#", PLATFORM, BRICKWALL},
+    "warp": {".", ",", "#", ZONE_BLUE, ZONE_RED},
+}
 
 # IntGrid values (docs/ldtk_schema.md §2)
-IG_FLOOR, IG_WALL, IG_SPAWNBLOCK = 1, 2, 5
+IG_FLOOR, IG_WALL, IG_PIT, IG_SPAWNBLOCK = 1, 2, 3, 5
 
 # ---------------------------------------------------------------------------
 # Caves visual grammar (reverse-engineered from hand-painted blocks)
@@ -106,6 +118,25 @@ def apron_xs(n, lo=232, hi=280):
 # pillar SW shadow (CavesShadows, 8px layer): column left of pillar + inner col
 SHADOW_LEFT = [(120, 8), (120, 24), (120, 32), (120, 40)]
 SHADOW_INNER = [(128, 24), (128, 32), (128, 40)]
+
+# `layout = rooms` draws the pack's own cave walls, read off its premade scene: a three-row rock
+# face where a wall looks south, a lit line round every room, black beyond it, and slopes wherever
+# the outline steps by one cell per column. Faces and slopes are (x, y) of their top tile.
+CAVE_FACES = [(24, 8), (32, 8), (40, 8)]
+CAVE_FACES_RARE = [(16, 96)] * 4 + [(24, 96)] * 4 + [(32, 96), (40, 96), (48, 96)]  # moss, holes, crystals
+CAVE_FACE_LIT, CAVE_FACE_DARK = (16, 8), (48, 8)     # its left and right end against a side wall
+CAVE_FACE_OPEN_L, CAVE_FACE_OPEN_R = (56, 56), (8, 56)   # its end beside open floor
+CAVE_SLOPES = {      # by the column's parity: two columns make one drawing
+    "falls": [[(96, 8), (104, 16)], [(96, 56), (104, 64)], [(96, 104), (104, 112)]],
+    "rises": [[(80, 16), (88, 8)], [(80, 64), (88, 56)], [(80, 112), (88, 104)]],
+}
+CAVE_LINE_L, CAVE_LINE_R = 8, 56          # side walls: rows 8 (top), 16-32 (run), 40 (last)
+CAVE_SILLS = [(24, 48), (32, 48), (40, 48)]              # a room's lower edge...
+CAVE_SILL_L, CAVE_SILL_R = [(16, 40), (16, 48)], [(48, 40), (48, 48)]    # ...its corners...
+CAVE_SILL_FALLS, CAVE_SILL_RISES = [(80, 200), (80, 208)], [(104, 200), (104, 208)]  # ...its slopes
+CAVE_SHADE_FACE, CAVE_SHADE_TOP, CAVE_SHADE = [(48, 16), (48, 24)], (120, 8), (120, 24)
+CAVE_SHADE_FOOT, CAVE_SHADE_LAST = [(120, 40), (128, 40)], (48, 40)
+CAVE_ARCH = (24, 128)                     # 3x4; its lower three rows have shadows of their own
 
 DENSITY_PRESETS = {
     # stamp instances per 1000 floor tiles, by size class
@@ -161,6 +192,10 @@ CRYPT_ARCH, CRYPT_STAIRS = (192, 24), (376, 40)            # 4x4 and 2x2 cells
 NM_FLOOR_LAYER = "EtherealAutoLayer"      # IntGrid whose rules bake the island
 NM_WALL_LAYER = "Ethereal_Walls"
 NM_DETAIL_LAYER = "Ethereal_Floor"        # scratch decals over the baked floor
+NM_PROP_LAYER = "Ethereal_Props"
+NM_CLOUDS = ([(x, y, 4, h) for y, h in ((32, 5), (80, 5), (128, 4), (168, 4)) for x in (8, 40, 72)]
+             + [(8, 216, 3, 4), (48, 216, 2, 5), (72, 208, 4, 6), (16, 264, 3, 5), (48, 264, 2, 4), (72, 264, 4, 5)]
+             + [(x, y, 2, 3) for y in (312, 344) for x in (16, 48, 80)])   # the sheet's CLOUDS group
 
 # `P` raised platform — Ben's rectangle grammar (decoded from his touched-up
 # Isles): cap row on top, edged fill interior, 3-row face at the bottom.
@@ -194,6 +229,24 @@ NM_SPIRE = [(464, 400), (472, 400), (480, 400),         # 3x4 broken-spire cap
             (464, 416), (472, 416), (480, 416),
             (464, 424), (472, 424), (480, 424)]
 
+# `H` brick walls (room maps): the pack's building walls. Seen from the south a wall is its top rim
+# and two courses of brick below it, so one that runs across the screen is 3 rows of H.
+NM_RIMS = {                               # by which neighbours are rims: (n, s, e, w)
+    (0, 1, 1, 0): (512, 392), (0, 1, 0, 1): (560, 392),
+    (1, 0, 1, 0): (512, 456), (1, 0, 0, 1): (560, 456),
+    (1, 1, 1, 0): (512, 424), (1, 1, 0, 1): (560, 424),
+    (0, 1, 1, 1): (536, 392), (1, 0, 1, 1): (536, 456), (1, 1, 1, 1): (536, 424),
+    (0, 0, 1, 0): (528, 360), (0, 0, 0, 1): (544, 360), (0, 0, 0, 0): (496, 360),
+    (0, 1, 0, 0): (496, 416), (1, 1, 0, 0): (496, 424), (1, 0, 0, 0): (496, 432),
+}
+NM_COURSES = [520, 528, 544, 552]         # columns that repeat along a wall: a rim, two courses...
+NM_COURSE_ROWS = [456, 456, 456, 392, 424]    # ...whole or damaged
+NM_COURSE_END = {(1, 0): 528, (0, 1): 544, (0, 0): 496}   # by neighbours (e, w), rows 368 and 376
+NM_DOOR = (616, 392)                      # 4x3: Ben's red stairs...
+NM_CARPET = [[(584, 464), (592, 464)], [(584, 472), (576, 464)], [(576, 464), (576, 472)],
+             [(576, 472), (576, 464)], [(336, 528), (576, 472)], [(352, 528), (344, 528)],
+             [(352, 528), (352, 528)], [None, (352, 528)]]       # ...and his carpet below them
+
 # ---------------------------------------------------------------------------
 # Warp Lands visual grammar (The Threshold) — three realities over one void
 # ---------------------------------------------------------------------------
@@ -211,22 +264,27 @@ WARP_BASE_LAYER = "AutoWarpPurp"          # base reality: every land cell
 WARP_BLUE_LAYER = "AutoWarpBlue"          # 'B' cells
 WARP_RED_LAYER = "AutoWarpRed"            # 'R' cells
 WARP_DETAIL_LAYER = "Warp_floor"          # ground speckle + rifts (compiler-owned)
+WARP_ENTRANCE = ("window", "purple")      # room maps: the rift the player steps out of
 
 STYLES = {
     "caves": {
         "pack": STYLE_PACK,
         "min_blob_w": 3, "min_blob_h": 4, "rims": True,
         "world_y": 0,
+        # room maps: rows and columns needed between two floors, cells the doorway is wide
+        "room_wall": (4, 2), "door_w": 3,
     },
     "crypt": {
         "pack": os.path.join(ROOT, "tools", "block_style_crypt.json"),
         "min_blob_w": 2, "min_blob_h": 2, "rims": False,
         "world_y": 506,   # Block_Crypt_00_Entry's row in the LDtk world view
+        "room_wall": (3, 1), "door_w": 4,
     },
     "nmrealm": {
         "pack": os.path.join(ROOT, "tools", "block_style_nmrealm.json"),
         "min_blob_w": 3, "min_blob_h": 3, "rims": False,
         "world_y": 1006,  # Block_NMRealm_00_Entry2's row in the LDtk world view
+        "room_wall": (3, 1), "door_w": 4,
         # prop densities measured from Ben's Entry + Isles ("normal" = his look)
         "density_presets": {
             "none":   {"debris": 0.0, "small": 0.0, "medium": 0.0, "large": 0.0},
@@ -239,6 +297,7 @@ STYLES = {
         "pack": os.path.join(ROOT, "tools", "block_style_warp.json"),
         "min_blob_w": 3, "min_blob_h": 3, "rims": False,
         "world_y": 1542,  # Block_Warp_00_Entry's row in the LDtk world view
+        "room_wall": (3, 3), "door_w": 11,
         # measured from the pack's premade scene (tools/extract_warp_style.py)
         "density_presets": {
             "none":   {"debris": 0.0, "small": 0.0, "medium": 0.0, "large": 0.0},
@@ -251,7 +310,6 @@ STYLES = {
 
 
 ROOM_KINDS = ("Maze", "PreBoss", "Boss", "Safe")   # LocalEnum.RegionKind
-ROOMS_WORLD_Y = 2100      # whole maps get their own row in the LDtk world view
 
 
 def make_iid():
@@ -277,6 +335,7 @@ class Sketch:
         self.markers = []
         self.extractions = []
         self.rooms = []          # rooms layout: {"id", "kind", "rect": (x, y, w, h) in cells}
+        self.decals = []         # rooms layout: {"layer", "src", "at"}, props placed by hand
         self.player_spawn = None # rooms layout: cell
         self.exit = None         # rooms layout: cell
         self.grid = []           # list of rows (strings)
@@ -301,9 +360,13 @@ def parse_kv(text):
 
 
 def parse_sketch(path):
-    sk = Sketch()
     with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
+        return parse_text(f.read(), path)
+
+
+def parse_text(text, path):
+    sk = Sketch()
+    lines = text.splitlines()
     it = iter(range(len(lines)))
     in_grid = False
     for i in it:
@@ -364,6 +427,8 @@ def parse_sketch(path):
             r = parse_kv(val)
             sk.rooms.append({"id": r.get("id", ""), "kind": r.get("kind", "Maze"),
                              "rect": tuple(int(v) for v in r["rect"].split(","))})
+        elif key == "decal":
+            sk.decals.append(parse_kv(val))
         elif key in ("player_spawn", "exit"):
             setattr(sk, key, tuple(int(v) for v in val.split(",")))
         else:
@@ -660,16 +725,86 @@ def validate(sk, min_obstacle_size=2):
     return errors, warnings
 
 
-def floor_steps(sk, start):
+def runs(length, inside):
+    """(first, last) of every unbroken stretch of indices below `length` for which inside(i)."""
+    out, start = [], None
+    for i in range(length + 1):
+        if i < length and inside(i):
+            start = i if start is None else start
+        elif start is not None:
+            out.append((start, i - 1))
+            start = None
+    return out
+
+
+def cells_of(rect):
+    x, y, w, h = rect
+    return [(xx, yy) for yy in range(y, y + h) for xx in range(x, x + w)]
+
+
+def standing_spots(sk):
+    """Cells of a room map where something is put when it is played."""
+    return [sk.player_spawn, sk.exit] + [tuple(int(v) for v in m["at"].split(",")) for m in sk.markers]
+
+
+def near_standing_spots(sk):
+    return {(x + dx, y + dy) for x, y in standing_spots(sk) for dx in range(-4, 5) for dy in range(-4, 5)}
+
+
+def entrances(sk):
+    """Cells of the markers the player walks out of when the run starts: the wall right above the floor."""
+    return [tuple(int(v) for v in m["at"].split(",")) for m in sk.markers
+            if m.get("tag") == "Cinematic" and m.get("id") == "entrance"]
+
+
+def gate_cells(sk, x, y):
+    """What a gate standing at x,y shuts: its passage from wall to wall, three cells deep. Has to read
+    the passage the way RoomMap._passage_at does."""
+    spans = []
+    for dx, dy in ((1, 0), (0, 1)):
+        xs, ys = {x - dy, x + dy}, {y - dx, y + dx}
+        for line in (-1, 0, 1):
+            for way in (-1, 1):
+                cx, cy = x + dy * line, y + dx * line
+                while 0 <= cx < sk.w and 0 <= cy < sk.h and sk.grid[cy][cx] in WALKABLE:
+                    xs.add(cx)
+                    ys.add(cy)
+                    cx, cy = cx + dx * way, cy + dy * way
+        spans.append((max(xs) - min(xs) if dx else max(ys) - min(ys), xs, ys))
+    _, xs, ys = min(spans, key=lambda s: s[0])
+    return {(cx, cy) for cx in range(min(xs), max(xs) + 1) for cy in range(min(ys), max(ys) + 1)}
+
+
+def check_gates(sk):
+    """A gate that waits for a fight nobody can get to stays shut for good, and the run with it."""
+    fights = {r["id"]: r["rect"] for r in sk.rooms if r["kind"] in ("Maze", "PreBoss")}
+    errors = [f"{m['payload']} at {m['at']}: {m.get('id')!r} is not a fighting room, nothing would open it"
+              for m in sk.markers if m.get("payload") in ("gate", "chest") and m.get("id") not in fights]
+    if errors:
+        return errors
+    shut = [(m["id"], gate_cells(sk, *(int(v) for v in m["at"].split(","))))
+            for m in sk.markers if m.get("payload") == "gate"]
+    won = set()
+    while True:                             # win every fight within reach, then see what that opened
+        reach = floor_steps(sk, sk.player_spawn, set().union(*(c for room, c in shut if room not in won)))
+        new = {room for room, (x, y, w, h) in fights.items() if room not in won
+               and any(x <= cx < x + w and y <= cy < y + h for cx, cy in reach)}
+        if not new:
+            return [f"the gate of {room} never opens: every way to {room} is shut"
+                    for room in sorted({room for room, _ in shut} - won)]
+        won |= new
+
+
+def floor_steps(sk, start, shut=()):
     """Walking distance in cells (4-way, like the game's flow field) from `start` to every
-    floor cell it reaches."""
+    floor cell it reaches without crossing the `shut` ones."""
     dist = {start: 0}
     queue = deque([start])
     while queue:
         x, y = queue.popleft()
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if (0 <= nx < sk.w and 0 <= ny < sk.h and (nx, ny) not in dist
-                    and sk.grid[ny][nx] in WALKABLE):
+                    and sk.grid[ny][nx] in WALKABLE and (nx, ny) not in shut):
                 dist[(nx, ny)] = dist[(x, y)] + 1
                 queue.append((nx, ny))
     return dist
@@ -681,14 +816,13 @@ def validate_rooms(sk, min_obstacle_size=2):
     walkable path from spawn to exit."""
     errors = []
     g, W, H = sk.grid, sk.w, sk.h
-    if sk.style != "crypt":
-        errors.append(f"layout = rooms has no wall grammar for style '{sk.style}' yet (crypt only)")
+    legend = ROOM_LEGEND[sk.style]
     for y, row in enumerate(g):
         if len(row) != W:
             errors.append(f"row {y} has {len(row)} chars, expected {W} like row 0")
-        bad = sorted(set(row) - {".", ",", "#"})
+        bad = sorted(set(row) - legend)
         if bad:
-            errors.append(f"row {y}: {bad} not allowed in a room map (use . , #)")
+            errors.append(f"row {y}: {bad} not allowed in a {sk.style} room map (use {sorted(legend)})")
     for key in ("player_spawn", "exit"):
         if getattr(sk, key) is None:
             errors.append(f"missing '{key} = x,y'")
@@ -706,18 +840,21 @@ def validate_rooms(sk, min_obstacle_size=2):
         errors.append(f"floor at {edge[0]} is too near the map edge: its walls need 4 rows "
                       f"above, 1 column beside and 2 rows below")
 
-    # a wall seen from the south is a cap plus two brick rows, so it cannot be thinner than 3
+    # What separates two floors has to be big enough to draw. Seen from the south a crypt wall is a
+    # cap plus two brick rows, a cave wall its lower edge plus three rows of rock.
+    rows, cols = STYLES[sk.style]["room_wall"]
     for x in range(W):
-        top = None
-        for y in range(1, H):
-            if not walk(x, y) and walk(x, y - 1):
-                top = y
-            elif walk(x, y) and not walk(x, y - 1) and top is not None and y - top < 3:
-                errors.append(f"wall at col {x}, rows {top}-{y - 1} is {y - top} thick; "
-                              f"walls between floors need 3 rows (cap + two of brick)")
-                break
-        if len(errors) > 12:
-            break
+        for y0, y1 in runs(H, lambda y: not walk(x, y)):
+            if 0 < y0 and y1 < H - 1 and y1 - y0 + 1 < rows:
+                errors.append(f"col {x}, rows {y0}-{y1}: {y1 - y0 + 1} between two floors, "
+                              f"{sk.style} needs {rows} rows")
+    for y in range(H):
+        for x0, x1 in runs(W, lambda x: not walk(x, y)):
+            if 0 < x0 and x1 < W - 1 and x1 - x0 + 1 < cols:
+                errors.append(f"row {y}, cols {x0}-{x1}: {x1 - x0 + 1} between two floors, "
+                              f"{sk.style} needs {cols} columns")
+    if len(errors) > 12:
+        errors = errors[:12] + [f"... and {len(errors) - 12} more"]
 
     core = {(x, y) for x, y in floor
             if all(walk(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))}
@@ -764,11 +901,17 @@ def validate_rooms(sk, min_obstacle_size=2):
 
     for m in sk.markers:
         x, y = (int(v) for v in m["at"].split(","))
-        if m.get("tag") == "Cinematic" and m.get("id") == "entrance":
+        if (x, y) in entrances(sk):
             if walk(x, y) or not all(walk(x + dx, y + 1) for dx in (-2, -1, 0, 1)):
                 errors.append(f"entrance {(x, y)} must be the wall cell right above 4 cells of floor")
         elif not walk(x, y):
             errors.append(f"marker {m.get('id', '?')} at {(x, y)} is not on floor")
+    if not errors:
+        errors = check_gates(sk)
+    for d in sk.decals:
+        (x, y), (_, _, w, h) = ([int(v) for v in d[key].split(",")] for key in ("at", "src"))
+        if not walk(x + w // 2, y + h - 1):
+            errors.append(f"decal at {(x, y)} has its foot {(x + w // 2, y + h - 1)} off the floor")
     return errors, []
 
 
@@ -815,16 +958,22 @@ class TileOpacity:
             self.cache[src] = alpha.getextrema()[0] > 0
         return self.cache[src]
 
+    def empty(self, src):
+        return self.img.crop((src[0], src[1], src[0] + GRID, src[1] + GRID)).getchannel("A").getextrema()[1] == 0
+
+
+def sheet_of(defs, layer):
+    """The tile sheet a layer paints with."""
+    tileset = defs.tilesets_by_uid[defs.layers[layer]["tilesetDefUid"]]
+    return TileOpacity(os.path.normpath(os.path.join(os.path.dirname(PROJECT_PATH), tileset["relPath"])))
+
 
 def render_structure(sk, rng, defs):
     """Floor flood + wall grammar. Returns (TilePainter, intgrid list)."""
     g = sk.grid
     p = TilePainter()
     intgrid = [0] * (BLOCK_W * BLOCK_H)
-
-    caves_ts = defs.tilesets_by_uid[defs.layers["Cave_Tiles"]["tilesetDefUid"]]
-    opacity = TileOpacity(os.path.normpath(
-        os.path.join(os.path.dirname(PROJECT_PATH), caves_ts["relPath"])))
+    opacity = sheet_of(defs, "Cave_Tiles")
 
     def ps(x, y, src):
         """Structural put: opaque tiles go straight to Cave_Tiles; tiles with
@@ -1211,10 +1360,7 @@ def render_rooms_crypt(sk, defs):
             p.put(CRYPT_SHADOW_LAYER, x0 - 1, y, CRYPT_SIDE_SHADE)
 
     # the doorway the run-start walk-out emerges from: arch over the face, stairs inside it
-    for m in sk.markers:
-        if m.get("tag") != "Cinematic" or m.get("id") != "entrance":
-            continue
-        mx, my = (int(v) for v in m["at"].split(","))
+    for mx, my in entrances(sk):
         for dy in range(4):
             for dx in range(4):
                 x, y = mx - 2 + dx, my - 3 + dy
@@ -1236,32 +1382,200 @@ def render_rooms_crypt(sk, defs):
     return p, {"Collision": collision, CRYPT_FLOOR_LAYER: csv}, {CRYPT_FLOOR_LAYER: auto}
 
 
+def render_rooms_caves(sk, rng, defs):
+    """Caves, `layout = rooms`: rock faces on walls that look south, a lit line round every room,
+    slopes where the outline steps, black beyond. Returns (painter, intgrids dict, autotiles dict)."""
+    g, W, H = sk.grid, sk.w, sk.h
+    p = TilePainter()
+    opacity = sheet_of(defs, "Cave_Tiles")
+
+    floor = {(x, y) for y in range(H) for x in range(W) if g[y][x] in WALKABLE}
+    mouths = [(x, y) for x, y in sorted(floor) if (x, y - 1) not in floor]   # floor right under a face
+    face = {(x, y - 3 + i): i for x, y in mouths for i in range(3)}          # cell -> row of the face
+    room = floor | set(face)
+    slope = {}                                                               # mouth -> which way it goes
+    for x, y in mouths:
+        for side, way in ((-1, "falls"), (1, "rises")):
+            if (x + side, y - 1) in floor and (x + side, y - 2) not in floor:
+                slope[(x, y)] = way
+    sloping = {(x, y - 3 + i) for x, y in slope for i in range(3)}
+
+    def rock(x, y, src):
+        """See-through pieces go on the layer above, over floor."""
+        if opacity.opaque(src):
+            p.put("Cave_Tiles", x, y, src)
+        else:
+            p.put("Cave_Tiles", x, y, sk.floor)
+            p.put("Cave_Pillars", x, y, src)
+
+    for x, y in floor:
+        p.put("Cave_Tiles", x, y, sk.floor)
+
+    # --- faces ---
+    texture = {}          # slopes keep one texture from end to end
+    for x, y in mouths:
+        way = slope.get((x, y))
+        if way:
+            before = (x - 1, y - 1) if way == "falls" else (x - 1, y + 1)
+            texture[(x, y)] = texture.get(before) or rng.choice(CAVE_SLOPES[way])
+            top = texture[(x, y)][x % 2]
+        else:
+            top = rng.choice(CAVE_FACES_RARE if rng.random() < 0.1 else CAVE_FACES)
+        for i in range(3):
+            c = (x, y - 3 + i)
+            src = top
+            if not way:
+                if (x - 1, c[1]) in floor:
+                    src = CAVE_FACE_OPEN_L
+                elif (x + 1, c[1]) in floor:
+                    src = CAVE_FACE_OPEN_R
+                elif (x - 1, c[1]) not in room or slope.get((x - 1, y + 1)) == "rises":
+                    src = CAVE_FACE_LIT
+                elif (x + 1, c[1]) not in room or slope.get((x + 1, y + 1)) == "falls":
+                    src = CAVE_FACE_DARK
+            rock(*c, (src[0], src[1] + i * GRID))
+        if src in (CAVE_FACE_LIT, CAVE_FACE_DARK) or way:       # a foot reaches onto the floor
+            p.put("Cave_Pillars", x, y, (src[0], src[1] + 3 * GRID))
+
+    # --- the outline: lower edges, side walls, corners ---
+    for y in range(H):
+        for x in range(W):
+            if (x, y) in room:
+                continue
+            above, left, right = (x, y - 1), (x - 1, y), (x + 1, y)
+            if above in floor:
+                if right in floor and (x + 1, y + 1) in floor:
+                    rock(x, y, CAP_CORNER_R)
+                elif left in floor and (x - 1, y + 1) in floor:
+                    rock(x, y, CAP_CORNER_L)
+                elif right in floor or left in floor:
+                    half, rest = CAVE_SILL_FALLS if right in floor else CAVE_SILL_RISES
+                    rock(x, y, half)
+                    p.put("Cave_Tiles", x, y + 1, rest)
+                elif (x - 1, y - 1) not in room or (x + 1, y - 1) not in room:
+                    corner, sill = CAVE_SILL_L if (x - 1, y - 1) not in room else CAVE_SILL_R
+                    p.put("Cave_Pillars", x, y - 1, corner)
+                    rock(x, y, sill)
+                else:
+                    rock(x, y, rng.choice(CAVE_SILLS))
+            elif left in room or right in room:
+                beside, col = (left, CAVE_LINE_R) if left in room else (right, CAVE_LINE_L)
+                if face.get(beside) == 0:
+                    if beside in sloping or face.get((x, y + 1)) == 0:
+                        continue               # rock runs on into the next column: no line
+                    row = 8
+                elif beside in floor and (beside[0], y + 1) not in room:
+                    row = 40
+                else:
+                    row = rng.choice((16, 24, 32))
+                rock(x, y, (col, row))
+
+    # --- shade: walls throw it on the floor to their left ---
+    def shade(x, y, src):
+        p.put("CavesShadows", x, y, src)
+
+    for x, y in sorted(floor):
+        starts_open = (x, y - 1) in floor and (x + 1, y - 1) in floor
+        if (x + 1, y) in floor or not ((x, y - 1) not in floor or starts_open):
+            continue
+        last = y
+        while (x, last + 1) in floor and (x + 1, last + 1) not in floor:
+            last += 1
+        if last == y:
+            continue                           # a slope's step
+        for yy in range(y, last + 1):
+            shade(x, yy, CAVE_SHADE)
+        if starts_open:
+            p.layers["CavesShadows"].pop((x * GRID, y * GRID))
+            shade(x, y + 1, CAVE_SHADE_TOP)
+        elif (x + 1, y - 1) not in room:
+            for i, src in enumerate(CAVE_SHADE_FACE):
+                shade(x, y - 2 + i, src)
+        if (x + 1, last + 1) in floor:
+            shade(x, last, CAVE_SHADE_FOOT[0])
+            shade(x + 1, last, CAVE_SHADE_FOOT[1])
+        else:
+            shade(x, last, CAVE_SHADE_LAST)
+
+    for x, y in entrances(sk):                 # the cave mouth the player walks out of
+        for dy in range(4):
+            for dx in range(3):
+                src = (CAVE_ARCH[0] + dx * GRID, CAVE_ARCH[1] + dy * GRID)
+                c = (x - 1 + dx, y - 3 + dy)
+                p.layers["Cave_Pillars"].pop((c[0] * GRID, c[1] * GRID), None)
+                p.put("Cave_Tiles", *c, src)
+                if dy > 0:
+                    shade(*c, src)
+
+    collision = [0] * (W * H)                  # unpainted = solid wall
+    for x, y in floor:
+        collision[y * W + x] = IG_SPAWNBLOCK if g[y][x] == "," else IG_FLOOR
+    for x, y in room - floor:
+        collision[y * W + x] = IG_WALL
+    return p, {"Collision": collision}, {}
+
+
+def draw_brick_walls(sk, rng, p):
+    """`H` cells of a Nightmare Realm room map, and the doorway of every entrance that is in one."""
+    walls, rims = set(), set()
+    for x in range(sk.w):
+        for y0, y1 in runs(sk.h, lambda y: sk.grid[y][x] == BRICKWALL):
+            walls |= {(x, y) for y in range(y0, y1 + 1)}
+            rims |= {(x, y) for y in range(y0, y1 - 1)}      # the two below it are brick
+    course_rows = [rng.choice(NM_COURSE_ROWS) for _ in range(sk.w)]
+
+    def joined(cells, x, y):
+        return tuple(int(c in cells) for c in ((x, y - 1), (x, y + 1), (x + 1, y), (x - 1, y)))
+
+    for x, y in walls:
+        course = (NM_COURSES[x % len(NM_COURSES)], course_rows[x])
+        if (x, y) in rims:
+            n, s, e, w = joined(rims, x, y)
+            p.put(NM_WALL_LAYER, x, y, course if (n, s, e, w) == (0, 0, 1, 1) else NM_RIMS[n, s, e, w])
+        else:
+            row = 1 if (x, y + 1) in walls else 2
+            e, w = joined(walls, x, y)[2:]
+            p.put(NM_WALL_LAYER, x, y, (course[0], course[1] + row * GRID) if e and w
+                  else (NM_COURSE_END[e, w], 360 + row * GRID))
+    for x, y in entrances(sk):
+        for i in range(12):
+            p.put(NM_WALL_LAYER, x - 2 + i % 4, y - 2 + i // 4,
+                  (NM_DOOR[0] + i % 4 * GRID, NM_DOOR[1] + i // 4 * GRID))
+        for i, row in enumerate(NM_CARPET):
+            for dx, src in enumerate(row):
+                if src:
+                    p.put(NM_WALL_LAYER, x - 1 + dx, y + 1 + i, src)
+
+
 def render_structure_nmrealm(sk, rng, defs):
     """Nightmare Realm: floating island over black void. Island floor baked by
     Ben's EtherealAutoLayer auto-rules; raised platforms (P) and ruined wall
     lines (W) rendered on Ethereal_Walls with Ben's grammar (decoded from his
-    Entry + touched-up Isles). Returns (painter, intgrids dict, autotiles dict)."""
-    g = sk.grid
+    Entry + touched-up Isles). A room map closes on all four sides, its void is
+    a hole one can shoot across, and it has brick walls (H).
+    Returns (painter, intgrids dict, autotiles dict)."""
+    g, W, H = sk.grid, sk.w, sk.h
+    closed = sk.layout == "rooms"
     p = TilePainter()
-    intgrid = [0] * (BLOCK_W * BLOCK_H)
+    intgrid = [0] * (W * H)
 
     # collision + island mask ('-' has no special meaning here: plain floor;
     # platforms get floor beneath; ruined walls are walkable decor like Ben's)
-    island = [[False] * BLOCK_W for _ in range(BLOCK_H)]
+    island = [[False] * W for _ in range(H)]
     plats = []
     walls = []
     seen = set()
-    for y in range(BLOCK_H):
-        for x in range(BLOCK_W):
+    for y in range(H):
+        for x in range(W):
             ch = g[y][x]
             if ch in WALKABLE or ch == RUINWALL:
-                intgrid[y * BLOCK_W + x] = IG_SPAWNBLOCK if ch == "," else IG_FLOOR
+                intgrid[y * W + x] = IG_SPAWNBLOCK if ch == "," else IG_FLOOR
                 island[y][x] = True
-            elif ch == PLATFORM:
-                intgrid[y * BLOCK_W + x] = IG_WALL
+            elif ch in (PLATFORM, BRICKWALL):
+                intgrid[y * W + x] = IG_WALL
                 island[y][x] = True
             elif ch == "#":
-                intgrid[y * BLOCK_W + x] = IG_WALL if 0 < x < BLOCK_W - 1 else 0
+                intgrid[y * W + x] = IG_PIT if closed else IG_WALL if 0 < x < W - 1 else 0
             if ch in (PLATFORM, RUINWALL) and (x, y) not in seen:
                 comp = [(x, y)]
                 seen.add((x, y))
@@ -1270,7 +1584,7 @@ def render_structure_nmrealm(sk, rng, defs):
                     cx, cy = stack.pop()
                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                         nx, ny = cx + dx, cy + dy
-                        if (0 <= nx < BLOCK_W and 0 <= ny < BLOCK_H
+                        if (0 <= nx < W and 0 <= ny < H
                                 and (nx, ny) not in seen and g[ny][nx] == ch):
                             seen.add((nx, ny))
                             stack.append((nx, ny))
@@ -1327,15 +1641,16 @@ def render_structure_nmrealm(sk, rng, defs):
                 p.put(NM_WALL_LAYER, x0, cy, NM_VWALL_BODY[i % 2])
             for i, src in enumerate(NM_VWALL_BOT):
                 p.put(NM_WALL_LAYER, x0, y1 - 2 + i, src)
-            if rng.random() < 0.35 and y0 >= 4 and 1 <= x0 - 1 and x0 + 1 <= BLOCK_W - 2:
+            if rng.random() < 0.35 and y0 >= 4 and 1 <= x0 - 1 and x0 + 1 <= W - 2:
                 for i, src in enumerate(NM_SPIRE):
                     p.put(NM_WALL_LAYER, x0 - 1 + i % 3, y0 - 4 + i // 3, src)
+    if closed:
+        draw_brick_walls(sk, rng, p)
 
-    # island floor: EtherealAutoLayer IntGrid + rule-baked tiles (oob=island so
+    # island floor: EtherealAutoLayer IntGrid + rule-baked tiles (a block's oob=island so
     # seams continue into the neighboring block instead of baking an edge line)
-    nm_csv = [1 if island[i // BLOCK_W][i % BLOCK_W] else 0
-              for i in range(BLOCK_W * BLOCK_H)]
-    auto = bake_intgrid_rules(defs, NM_FLOOR_LAYER, island, oob=True)
+    nm_csv = [1 if island[i // W][i % W] else 0 for i in range(W * H)]
+    auto = bake_intgrid_rules(defs, NM_FLOOR_LAYER, island, oob=not closed)
 
     return p, {"Collision": intgrid, NM_FLOOR_LAYER: nm_csv}, {NM_FLOOR_LAYER: auto}
 
@@ -1346,26 +1661,29 @@ def render_structure_warp(sk, rng, defs):
     additionally go in the blue / red masks, which bake on top. Each of the
     three is baked from its own Ben-authored 25-rule set with oob=True, so the
     cliff edges the rules draw continue across block seams rather than fencing
-    every block. Returns (painter, intgrids dict, autotiles dict)."""
-    g = sk.grid
+    every block. A room map closes on all four sides, its void is a hole one can
+    shoot across, and the player steps out of a rift above the entrance.
+    Returns (painter, intgrids dict, autotiles dict)."""
+    g, W, H = sk.grid, sk.w, sk.h
+    closed = sk.layout == "rooms"
     p = TilePainter()
-    intgrid = [0] * (BLOCK_W * BLOCK_H)
+    intgrid = [0] * (W * H)
 
-    land = [[False] * BLOCK_W for _ in range(BLOCK_H)]
-    blue = [[False] * BLOCK_W for _ in range(BLOCK_H)]
-    red = [[False] * BLOCK_W for _ in range(BLOCK_H)]
-    for y in range(BLOCK_H):
-        for x in range(BLOCK_W):
+    land = [[False] * W for _ in range(H)]
+    blue = [[False] * W for _ in range(H)]
+    red = [[False] * W for _ in range(H)]
+    for y in range(H):
+        for x in range(W):
             ch = g[y][x]
             if ch in WALKABLE:
-                intgrid[y * BLOCK_W + x] = IG_SPAWNBLOCK if ch == "," else IG_FLOOR
+                intgrid[y * W + x] = IG_SPAWNBLOCK if ch == "," else IG_FLOOR
                 land[y][x] = True
                 if ch == ZONE_BLUE:
                     blue[y][x] = True
                 elif ch == ZONE_RED:
                     red[y][x] = True
             elif ch == "#":
-                intgrid[y * BLOCK_W + x] = IG_WALL if 0 < x < BLOCK_W - 1 else 0
+                intgrid[y * W + x] = IG_PIT if closed else IG_WALL if 0 < x < W - 1 else 0
 
     with open(STYLES["warp"]["pack"], encoding="utf-8") as f:
         pack = json.load(f)
@@ -1378,8 +1696,8 @@ def render_structure_warp(sk, rng, defs):
     # in, which is also what makes a 'B' or 'R' zone read as zone rather than as
     # an unexplained outline.
     ground = pack["ground_tiles"]
-    for y in range(BLOCK_H):
-        for x in range(BLOCK_W):
+    for y in range(H):
+        for x in range(W):
             if not land[y][x] or rng.random() >= sk.ground:
                 continue
             variant = "blue" if blue[y][x] else "red" if red[y][x] else "purple"
@@ -1409,9 +1727,9 @@ def render_structure_warp(sk, rng, defs):
 
     voids = []
     seen_void = set()
-    for y in range(BLOCK_H):
-        for x in range(BLOCK_W):
-            if land[y][x] or (x, y) in seen_void or not (0 < x < BLOCK_W - 1):
+    for y in range(H):
+        for x in range(W):
+            if land[y][x] or (x, y) in seen_void or not (0 < x < W - 1):
                 continue
             stack, comp = [(x, y)], []
             seen_void.add((x, y))
@@ -1420,7 +1738,7 @@ def render_structure_warp(sk, rng, defs):
                 comp.append((cx, cy))
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     nx, ny = cx + dx, cy + dy
-                    if (0 < nx < BLOCK_W - 1 and 0 <= ny < BLOCK_H
+                    if (0 < nx < W - 1 and 0 <= ny < H
                             and not land[ny][nx] and (nx, ny) not in seen_void):
                         seen_void.add((nx, ny))
                         stack.append((nx, ny))
@@ -1431,6 +1749,8 @@ def render_structure_warp(sk, rng, defs):
         xs = [c[0] for c in comp]
         ys = [c[1] for c in comp]
         bw, bh = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if closed and max(bw, bh) > 2 * big[0]["w_cells"]:
+            continue                       # what a room map's islands float in
         shape = next((r for r in big
                       if r["w_cells"] <= bw and r["h_cells"] <= bh), None)
         if shape is None:
@@ -1442,14 +1762,21 @@ def render_structure_warp(sk, rng, defs):
             if (ox + dx, oy + dy) in void_cells:
                 p.put(WARP_DETAIL_LAYER, ox + dx, oy + dy, (sx, sy))
 
+    for x, y in entrances(sk):             # the way in: a rift whose glow falls on the first row of land
+        shape = by_id[WARP_ENTRANCE[0]]
+        for (dx, dy, sx, sy, _fl) in shape["variants"][WARP_ENTRANCE[1]]:
+            p.put(WARP_DETAIL_LAYER, x - shape["w_cells"] // 2 + dx, y - shape["h_cells"] + 2 + dy, (sx, sy))
+
     small = [by_id[k] for k in ("bar_h", "bar_v", "glow", "spark")]
-    rift_taken = set()
+    if closed:                             # there a bar across the ground is a shut gate (RoomGate)
+        small = [by_id[k] for k in ("glow", "spark")]
+    rift_taken = near_standing_spots(sk) if closed else set()
     for _ in range(max(0, sk.rifts)):
         shape = rng.choice(small)
         w, h = shape["w_cells"], shape["h_cells"]
         for _ in range(60):
-            x = rng.randint(2, BLOCK_W - 2 - w)
-            y = rng.randint(5, BLOCK_H - 6 - h)
+            x = rng.randint(2, W - 2 - w)
+            y = rng.randint(5, H - 6 - h)
             cells = [(x + dx, y + dy) for dx in range(w) for dy in range(h)]
             if any(not land[cy][cx] for cx, cy in cells):
                 continue
@@ -1465,15 +1792,14 @@ def render_structure_warp(sk, rng, defs):
     # close itself there, otherwise the neighbouring block (which knows nothing
     # of this zone) shows a hard colour seam. Only the base plane is seamless.
     autotiles = {
-        WARP_BASE_LAYER: bake_intgrid_rules(defs, WARP_BASE_LAYER, land, oob=True),
+        WARP_BASE_LAYER: bake_intgrid_rules(defs, WARP_BASE_LAYER, land, oob=not closed),
         WARP_BLUE_LAYER: bake_intgrid_rules(defs, WARP_BLUE_LAYER, blue),
         WARP_RED_LAYER: bake_intgrid_rules(defs, WARP_RED_LAYER, red),
     }
     intgrids = {"Collision": intgrid}
     for layer_name, mask in ((WARP_BASE_LAYER, land), (WARP_BLUE_LAYER, blue),
                              (WARP_RED_LAYER, red)):
-        intgrids[layer_name] = [1 if mask[i // BLOCK_W][i % BLOCK_W] else 0
-                                for i in range(BLOCK_W * BLOCK_H)]
+        intgrids[layer_name] = [1 if mask[i // W][i % W] else 0 for i in range(W * H)]
 
     return p, intgrids, autotiles
 
@@ -1544,7 +1870,56 @@ def decorate_scratches(sk, painter, rng, pack):
     return placed
 
 
-def decorate(sk, painter, rng):
+def is_cloud(stamp):
+    return stamp["layer"] == NM_PROP_LAYER and any(
+        x <= sx < x + w * GRID and y <= sy < y + h * GRID
+        for _, _, sx, sy, _ in stamp["tiles"] for x, y, w, h in NM_CLOUDS)
+
+
+def paint_decals(sk, painter, defs, allowed):
+    """The props a room map's sketch places by hand, with their shadows. Takes their cells, and the
+    ones around them, out of `allowed`: no scattered prop lands there."""
+    for d in sk.decals:
+        sx, sy, w, h = (int(v) for v in d["src"].split(","))
+        x, y = (int(v) for v in d["at"].split(","))
+        for layer in (d["layer"], d["layer"] + "_Shadows"):
+            sheet = sheet_of(defs, layer)
+            for dy in range(h):
+                for dx in range(w):
+                    src = (sx + dx * GRID, sy + dy * GRID)
+                    if not sheet.empty(src):
+                        painter.put(layer, x + dx, y + dy, src)
+        allowed -= {(xx, yy) for xx in range(x - 1, x + w + 1) for yy in range(y - 1, y + h + 1)}
+
+
+def fill_void(sk, painter, rng, defs, pack):
+    """What drifts in the emptiness round a room map's islands: the Nightmare Realm's clouds, and in
+    the Threshold the lights of far-away rifts."""
+    if sk.style == "nmrealm":
+        layer, per_cells = NM_PROP_LAYER, 130
+        sheet = sheet_of(defs, layer)
+        pieces = [[(dx, dy, x + dx * GRID, y + dy * GRID) for dx in range(w) for dy in range(h)
+                   if not sheet.empty((x + dx * GRID, y + dy * GRID))] for x, y, w, h in NM_CLOUDS]
+    elif sk.style == "warp":
+        layer, per_cells = WARP_DETAIL_LAYER, 220
+        pieces = [[t[:4] for t in tiles] for r in pack["rifts"] if r["id"] in ("spark", "glow")
+                  for tiles in r["variants"].values()]
+    else:
+        return
+    void = [(x, y) for y in range(sk.h) for x in range(sk.w) if sk.grid[y][x] == "#"]
+    free = set(void) - {(px // GRID, py // GRID) for px, py in painter.layers[layer]}
+    for _ in range(len(void) // per_cells):
+        x, y = rng.choice(void)
+        piece = rng.choice(pieces)
+        cells = {(x + dx, y + dy) for dx, dy, _, _ in piece}
+        around = {(cx + i, cy + j) for cx, cy in cells for i in (-1, 0, 1) for j in (-1, 0, 1)}
+        if around <= free:
+            for dx, dy, sx, sy in piece:
+                painter.put(layer, x + dx, y + dy, (sx, sy))
+            free -= around
+
+
+def decorate(sk, painter, rng, defs):
     with open(STYLES[sk.style]["pack"], encoding="utf-8") as f:
         pack = json.load(f)
     scratches = 0
@@ -1556,9 +1931,18 @@ def decorate(sk, painter, rng):
     grid2 = pack["grid"]  # 2px
 
     g = sk.grid
-    floor_cells = [(x, y) for y in range(sk.h) for x in range(sk.w)
-                   if g[y][x] == "."]  # plain floor only: keep paths/seams cleaner
+    if sk.layout == "rooms":            # tunnels stay bare, and so does whatever stands in a room
+        floor_cells = [(x, y) for r in sk.rooms for x, y in cells_of(r["rect"]) if g[y][x] in WALKABLE]
+        clear = near_standing_spots(sk)
+        floor_cells = [c for c in floor_cells if c not in clear]
+    else:
+        floor_cells = [(x, y) for y in range(sk.h) for x in range(sk.w)
+                       if g[y][x] == "."]  # plain floor only: keep paths/seams cleaner
     n_floor = sum(1 for y in range(sk.h) for x in range(sk.w) if g[y][x] in WALKABLE)
+    allowed = set(floor_cells)
+    if sk.layout == "rooms":
+        paint_decals(sk, painter, defs, allowed)
+        fill_void(sk, painter, rng, defs, pack)
 
     preset = STYLES[sk.style].get("density_presets", DENSITY_PRESETS)[sk.density]
     occupied = set()   # 8px cells already claimed by a stamp (loose spacing)
@@ -1573,8 +1957,7 @@ def decorate(sk, painter, rng):
                 continue
             cells = [(x + dx, y + dy) for dx in range(w_t) for dy in range(h_t)]
             pad = [(x + dx, y + dy) for dx in range(-1, w_t + 1) for dy in range(-1, h_t + 1)]
-            if any(not (0 <= cx < sk.w and 0 <= cy < sk.h) or g[cy][cx] != "."
-                   for cx, cy in cells):
+            if any(c not in allowed for c in cells):
                 continue
             if stamp["class"] != "debris" and any(c in occupied for c in pad):
                 continue
@@ -1594,11 +1977,13 @@ def decorate(sk, painter, rng):
 
     placed = {c: 0 for c in preset}
     for cls in ("large", "medium", "small", "debris"):
-        pool = stamps_by_class.get(cls, [])
+        stamps = stamps_by_class.get(cls, [])
+        # a room map's clouds drift in its void (fill_void), not over the ground
+        pool = [s for s in stamps if sk.layout != "rooms" or not is_cloud(s)]
         if not pool:
             continue
-        target = round(preset[cls] * n_floor / 1000.0)
         weights = [s["count"] for s in pool]
+        target = round(preset[cls] * n_floor / 1000.0 * (sum(weights) / sum(s["count"] for s in stamps)))
         for _ in range(target):
             stamp = rng.choices(pool, weights=weights, k=1)[0]
             if try_place(stamp):
@@ -1675,11 +2060,14 @@ def build_entities(sk, defs):
         })
     for m in sk.markers:
         gx, gy = (int(v) for v in m["at"].split(","))
+        px = gx * GRID
+        if (gx, gy) in entrances(sk) and STYLES[sk.style]["door_w"] % 2:
+            px += GRID // 2         # an odd doorway has its middle inside a cell
         ents.append({
             "__identifier": "Marker", "__grid": [gx, gy], "__pivot": [0, 0],
             "__tags": ["gameplay", "marker"], "__tile": None, "__smartColor": "#FFCC22",
             "iid": make_iid(), "width": 8, "height": 8,
-            "defUid": defs.entities["Marker"]["uid"], "px": [gx * GRID, gy * GRID],
+            "defUid": defs.entities["Marker"]["uid"], "px": [px, gy * GRID],
             "fieldInstances": [
                 build_field(defs, "Marker", "tag", "LocalEnum.MarkerTag",
                             m.get("tag", "EventTrigger"),
@@ -1689,7 +2077,7 @@ def build_entities(sk, defs):
                 build_field(defs, "Marker", "payload", "String", m.get("payload", ""),
                             {"id": "V_String", "params": [m.get("payload", "")]}),
             ],
-            "__worldX": gx * GRID, "__worldY": gy * GRID,
+            "__worldX": px, "__worldY": gy * GRID,
         })
     for e in sk.extractions:
         gx, gy = (int(v) for v in e["at"].split(","))
@@ -1894,7 +2282,7 @@ LOADER_LAYER_Z = {
 }
 
 
-def render_preview(level, defs, out_path, scale=2):
+def render_preview(level, defs, out_path, scale=2, backdrop=(18, 18, 22, 255)):
     """Game-accurate preview: emulates LdtkLoader rendering, NOT LDtk's.
 
     - one tile per cell per layer (set_cell semantics: last tile in gridTiles wins)
@@ -1902,7 +2290,7 @@ def render_preview(level, defs, out_path, scale=2):
       (layerInstances order), later children render on top
     """
     from PIL import Image
-    img = Image.new("RGBA", (level["pxWid"], level["pxHei"]), (18, 18, 22, 255))
+    img = Image.new("RGBA", (level["pxWid"], level["pxHei"]), backdrop)
     tileset_cache = {}
 
     def tileset_img(ts_uid):
@@ -1940,6 +2328,24 @@ def render_preview(level, defs, out_path, scale=2):
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+def draw_sketch(sk, defs):
+    """Paint a sketch that passed its checks: (painter, intgrids, autotiles, props placed)."""
+    rng = random.Random(sk.seed)
+    if sk.layout == "rooms" and sk.style == "caves":
+        painted = render_rooms_caves(sk, rng, defs)
+    elif sk.layout == "rooms" and sk.style == "crypt":
+        painted = render_rooms_crypt(sk, defs)
+    elif sk.style == "crypt":
+        painted = render_structure_crypt(sk, rng, defs)
+    elif sk.style == "nmrealm":
+        painted = render_structure_nmrealm(sk, rng, defs)
+    elif sk.style == "warp":
+        painted = render_structure_warp(sk, rng, defs)
+    else:
+        painted = render_structure(sk, rng, defs)
+    return *painted, decorate(sk, painted[0], rng, defs)
+
+
 def compile_sketch(path, project, defs, preview_only=False, min_obstacle_size=2):
     sk = parse_sketch(path)
     errors, warnings = validate(sk, min_obstacle_size)
@@ -1952,18 +2358,19 @@ def compile_sketch(path, project, defs, preview_only=False, min_obstacle_size=2)
             print(f"  - {e}")
         return False
 
-    rng = random.Random(sk.seed)
+    painter, intgrids, autotiles, placed = draw_sketch(sk, defs)
+    preview_path = os.path.join(PREVIEW_DIR, sk.name + ".png")
     if sk.layout == "rooms":
-        painter, intgrids, autotiles = render_rooms_crypt(sk, defs)
-    elif sk.style == "crypt":
-        painter, intgrids, autotiles = render_structure_crypt(sk, rng, defs)
-    elif sk.style == "nmrealm":
-        painter, intgrids, autotiles = render_structure_nmrealm(sk, rng, defs)
-    elif sk.style == "warp":
-        painter, intgrids, autotiles = render_structure_warp(sk, rng, defs)
-    else:
-        painter, intgrids, autotiles = render_structure(sk, rng, defs)
-    placed = decorate(sk, painter, rng)
+        # at 2x a whole map would be a 3500 px image; outside it the game shows black
+        render_preview(build_level(sk, defs, painter, intgrids, autotiles, 0, 0, 0), defs, preview_path,
+                       scale=1, backdrop=(0, 0, 0, 255))
+        n_floor = sum(ch in WALKABLE for row in sk.grid for ch in row)
+        steps = floor_steps(sk, sk.player_spawn)[sk.exit]
+        print(f"OK   {sk.name}: (preview only; `python tools/room_layouts.py {sk.style}` stores it for the game)")
+        print(f"     props placed: {placed}   preview: {preview_path}")
+        print(f"     map {sk.w * GRID}x{sk.h * GRID}px, {100 * n_floor / (sk.w * sk.h):.0f}% floor, "
+              f"{len(sk.rooms)} rooms, spawn to exit {steps} steps ({steps * GRID}px walked square)")
+        return True
 
     existing = {lv["identifier"]: lv for lv in project["levels"]}
     if sk.name in existing:
@@ -1971,13 +2378,10 @@ def compile_sketch(path, project, defs, preview_only=False, min_obstacle_size=2)
         world_x, world_y = existing[sk.name]["worldX"], existing[sk.name]["worldY"]
     else:
         level_uid = project.get("nextUid", 1000)
-        world_y = ROOMS_WORLD_Y if sk.layout == "rooms" else STYLES[sk.style]["world_y"]
+        world_y = STYLES[sk.style]["world_y"]
         # place at the end of this style's row in the LDtk world view
         row = [lv for lv in project["levels"] if lv["worldY"] == world_y]
-        if sk.layout == "rooms":
-            world_x = max((lv["worldX"] + lv["pxWid"] + 100 for lv in row), default=0)
-        else:
-            world_x = max((lv["worldX"] for lv in row), default=-600) + 700
+        world_x = max((lv["worldX"] for lv in row), default=-600) + 700
 
     level = build_level(sk, defs, painter, intgrids, autotiles, level_uid, world_x, world_y)
 
@@ -2002,9 +2406,7 @@ def compile_sketch(path, project, defs, preview_only=False, min_obstacle_size=2)
                 li["gridTiles"] = old_layers[ident]["gridTiles"]
                 print(f"     preserved {len(li['gridTiles'])} hand-painted tiles on {ident}")
 
-    preview_path = os.path.join(PREVIEW_DIR, sk.name + ".png")
-    # a whole map at 2x is a 3500 px image; 1:1 is already bigger than a screen
-    render_preview(level, defs, preview_path, scale=1 if sk.layout == "rooms" else 2)
+    render_preview(level, defs, preview_path)
 
     if not preview_only:
         out_path = os.path.join(LEVELS_DIR, sk.name + ".ldtkl")
@@ -2015,11 +2417,6 @@ def compile_sketch(path, project, defs, preview_only=False, min_obstacle_size=2)
     else:
         print(f"OK   {sk.name}: (preview only)")
     print(f"     props placed: {placed}   preview: {preview_path}")
-    if sk.layout == "rooms":
-        n_floor = sum(ch in WALKABLE for row in sk.grid for ch in row)
-        steps = floor_steps(sk, sk.player_spawn)[sk.exit]
-        print(f"     map {sk.w * GRID}x{sk.h * GRID}px, {100 * n_floor / (sk.w * sk.h):.0f}% floor, "
-              f"{len(sk.rooms)} rooms, spawn to exit {steps} steps ({steps * GRID}px walked square)")
     return True
 
 
@@ -2101,10 +2498,11 @@ def main():
 
     if ok and not preview_only:
         # splice first: it raises rather than hand back text that would lose anything
-        project_text = ldtk_text.splice_levels(project_text, project)
-        with open(PROJECT_PATH, "w", encoding="utf-8", newline="\n") as f:
-            f.write(project_text)
-        print(f"Registered in {PROJECT_PATH}")
+        spliced = ldtk_text.splice_levels(project_text, project)
+        if spliced != project_text:
+            with open(PROJECT_PATH, "w", encoding="utf-8", newline="\n") as f:
+                f.write(spliced)
+            print(f"Registered in {PROJECT_PATH}")
     sys.exit(0 if ok else 1)
 
 

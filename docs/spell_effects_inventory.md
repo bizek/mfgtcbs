@@ -74,7 +74,7 @@ set of premade AoEs built from that tileable.
 | `Arcane_Missile` ortho/diag | 32px, 9f × 4 rows | free | Spark light-chain arcane bolt |
 | `_Arcane_Missile_Projectile` | 96×96 (3×3) | free | 8-way projectile grid |
 | `Arcane_Missile_Impact` | 32px, 11f | free | bolt impact |
-| `Arcane_Burst` (+2 standalones) | 32px, 16f | free | self/targeted burst |
+| `Arcane_Burst` (+2 standalones) | 32px, 16f | **PARTIAL** | `Burst_Cast_Only` marks the floor an enemy is about to rise from on a room map (`EnemySpawnManager.ARRIVAL_MARK`); the full burst is free: self/targeted burst |
 | `Arcane_Orb` / `(alternative)` / `Orb_Cast_Only` / `Orb_Only_Ray` | 32px, 16f × 3 rows | free | orb cast + ray variants |
 | `Arcane_Pulse` (+4 standalones) | 32px, 14f × 4 rows | free | cast / loop / end / big-explosion |
 
@@ -97,14 +97,15 @@ set of premade AoEs built from that tileable.
 
 ### Cartomancy school
 
-Unused wholesale — no current kit is a cartomancer. Recorded here because it is a **complete
+Unused but for one sheet — no current kit is a cartomancer. Recorded here because it is a **complete
 character in a box**: six Fate cards whose mechanics the pack itself specifies (Death = DOT,
 Emperor = tileable wall, Hermit = blink, Sun = blind, Sword = direct damage, Wheel = random
 buff/debuff — which maps onto the instability system), plus `Draw`, an orbiting-card aura
 (`Aura_1..4` + `Aura_Impact`) and three tileables.
 
 Two sheets are worth stealing for existing characters even without that character:
-`Sun_Effect` (32px, 3-row start/loop/end golden radiance) for the Devout's Sanctuary, and
+`Sun_Effect` (32px, 3-row start/loop/end golden radiance) for the Devout's Sanctuary (**PARTIAL**: its
+loop row already sparkles on a chest that can be opened, `room_chest.gd`), and
 `Emperor_Effect` (8×16, appear/disappear) as a ward wall.
 
 ### Mix'n'match premades
@@ -119,8 +120,8 @@ Two sheets are worth stealing for existing characters even without that characte
 
 ## Coverage summary
 
-Roughly **111 sprite sheets** across both packs. **21 are wired** (10 before this pass), and the
-newly-wired ones are load-bearing rather than decorative — they are what makes ground zones,
+Roughly **111 sprite sheets** across both packs. **21 are wired** (10 before this pass; two more
+in part since, for the room maps), and the newly-wired ones are load-bearing rather than decorative — they are what makes ground zones,
 four more status effects, every shockwave, telegraphs and the orbit orb visible at all.
 
 The largest remaining blocks are the Arcane school (a near-complete replacement kit for the

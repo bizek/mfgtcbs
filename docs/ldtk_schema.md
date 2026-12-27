@@ -70,7 +70,7 @@ Every biome's primary IntGrid layer (named `Collision`) uses these values exactl
 | `0` | *(empty)* | — | **Solid wall** — unpainted cells are treated as solid cave wall by the importer. Spawns a StaticBody2D on the wall layers (`LdtkLoader.WALL_COLLISION_LAYER`: 1, 2 and 7). Paint `Floor` over any cell you want the player to walk on. |
 | `1` | `Floor` | `#3A6B3A` | Walkable. No collider spawned. |
 | `2` | `Wall` | `#3F2A1A` | Explicit solid wall. Also spawns a StaticBody2D on the wall layers. Use when you need a wall inside a floor-painted area. |
-| `3` | `Pit` | `#1A1A2A` | Visual void. No collider (future: enemies pathfind around it). |
+| `3` | `Pit` | `#1A1A2A` | A hole. Stops bodies and dashes like a wall and enemies path around it, but sight and straight shots cross it. The void of the Nightmare Realm's and the Threshold's room maps; no block uses it. |
 | `4` | `LowCover` | `#7A5A3A` | Solid for enemies, walkable for player projectiles (future). |
 | `5` | `SpawnBlock` | `#552255` | Walkable, but `EnemySpawnManager` won't spawn on top of it. |
 
@@ -372,7 +372,7 @@ Generic tagged position for systems that need to find specific points. Read by n
 |---|---|---|---|
 | `tag` | `MarkerTag` enum | `LootSpawn` | Categorizes the marker for system lookup. |
 | `id` | String | `""` | Unique key within the level (e.g. `"cinematic_intro_camera"`). |
-| `payload` | Multi-line String | `""` | Free-form data passed to whatever system reads this marker. On an `EventTrigger` marker the descent looks for `merchant` and `altar`, and a room map also for `miniboss` (where it stands). |
+| `payload` | Multi-line String | `""` | Free-form data passed to whatever system reads this marker. On an `EventTrigger` marker the descent looks for `merchant` and `altar`, and a room map also for `miniboss` (where it stands), `gate` and `chest` (their `id` is the room that opens them). |
 
 > No `Decoration` entity exists. Use the `Decoration` **tile layer** (§3) for purely visual props —
 > entities are reserved for things the importer needs to read fields from at runtime.
@@ -399,12 +399,17 @@ Drives spawn rules, extraction availability, camera framing, and boss-room seali
 | `kill_quota` | Int | `0` | For `PreBoss`: # of kills inside region before boss spawns. `0` = no quota. |
 | `timer_seconds` | Float | `0.0` | For `PreBoss`: alternative to quota — boss spawns after this much time inside region. `0` = disabled. |
 
+> Room maps do not read `enter_seal`, `kill_quota` and `timer_seconds`: their gates open by the order in
+> which the rooms are fought (`EnemySpawnManager.ROOM_KILLS`).
+
 > Regions **must tile the level top-to-bottom with no gaps**. The importer asserts this.
 > Overlapping regions are an error. Use a single `Boss` region per level.
 >
 > **Exception — room maps** (`Tags` contains `"rooms"`): every region is one room, side by side with
 > corridors between them, and the importer skips the tiling check. `block_compiler.py` checks them
-> instead. What each kind does there: `block_sketch_workflow.md` → "Room Maps".
+> instead. What each kind does there: `block_sketch_workflow.md` → "Room Maps". They follow this schema
+> but are not in the LDtk project: `assets/Maps/RoomLayouts/` holds them with their tiles packed
+> (`LdtkLoader.load_packed_level`).
 
 ---
 
